@@ -1,25 +1,23 @@
-"""Tests for admin job trigger endpoints (F213-T04).
+"""Tests for admin job endpoints and JobTracker.
 
 Covers:
-- POST /admin/jobs/myp-sweep
-- POST /admin/jobs/snapshot-portfolio
-- POST /admin/jobs/catalog-seed
-- POST /admin/jobs/banlist-sync
-- GET  /admin/jobs/status (enhanced with tracked_jobs)
-- Rate limiting (409 when same job type already running)
+- GET  /admin/jobs/status
+- POST /admin/jobs/process-price-requests
+- POST /admin/jobs/snapshot-prices
 - Non-admin rejection (403)
+- JobTracker unit tests
 """
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src.api.deps import get_current_user, get_db
-from src.api.job_tracker import JobTracker, job_tracker
+from src.api.job_tracker import JobTracker
 from src.api.routers.admin import router
 from src.database.repository import Repository
 from src.domain.models import User
@@ -50,14 +48,6 @@ def admin_user():
 @pytest.fixture()
 def regular_user():
     return _make_user(user_id=2, is_admin=False, email="user@test.com")
-
-
-@pytest.fixture(autouse=True)
-def _reset_job_tracker():
-    """Clear the global job tracker between tests."""
-    job_tracker._jobs.clear()
-    yield
-    job_tracker._jobs.clear()
 
 
 @pytest.fixture()
@@ -91,144 +81,50 @@ def nonadmin_client(nonadmin_app):
     return TestClient(nonadmin_app)
 
 
-# ── MYP sweep ────────────────────────────────────────────────────────
-
-
-class TestMypSweep:
-    def test_trigger_returns_started(self, admin_client):
-        with patch("src.config.get_db_url", return_value="sqlite:///test.db"):
-            with patch("src.collectors.myp_sweep.run_myp_sweep", new_callable=AsyncMock):
-                resp = admin_client.post("/api/v1/admin/jobs/myp-sweep")
-
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["status"] == "started"
-        assert data["type"] == "myp-sweep"
-        assert "job_id" in data
-
-    def test_custom_params(self, admin_client):
-        with patch("src.config.get_db_url", return_value="sqlite:///test.db"):
-            with patch("src.collectors.myp_sweep.run_myp_sweep", new_callable=AsyncMock):
-                resp = admin_client.post("/api/v1/admin/jobs/myp-sweep?max_age_days=7&limit=100")
-
-        assert resp.status_code == 200
-        assert resp.json()["data"]["status"] == "started"
-
-    def test_rate_limited_409(self, admin_client):
-        """Second call while running returns 409."""
-        # Manually start a fake running job
-        job_tracker.start("myp-sweep")
-
-        resp = admin_client.post("/api/v1/admin/jobs/myp-sweep")
-        assert resp.status_code == 409
-
-    def test_nonadmin_rejected(self, nonadmin_client):
-        resp = nonadmin_client.post("/api/v1/admin/jobs/myp-sweep")
-        assert resp.status_code == 403
-
-
-# ── Snapshot portfolio ───────────────────────────────────────────────
-
-
-class TestSnapshotPortfolio:
-    def test_trigger_returns_started(self, admin_client):
-        with patch("src.config.get_db_url", return_value="sqlite:///test.db"):
-            with patch("src.collectors.portfolio_snapshot.take_snapshot"):
-                resp = admin_client.post("/api/v1/admin/jobs/snapshot-portfolio")
-
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["status"] == "started"
-        assert data["type"] == "snapshot-portfolio"
-        assert "job_id" in data
-
-    def test_rate_limited_409(self, admin_client):
-        job_tracker.start("snapshot-portfolio")
-
-        resp = admin_client.post("/api/v1/admin/jobs/snapshot-portfolio")
-        assert resp.status_code == 409
-
-    def test_nonadmin_rejected(self, nonadmin_client):
-        resp = nonadmin_client.post("/api/v1/admin/jobs/snapshot-portfolio")
-        assert resp.status_code == 403
-
-
-# ── Catalog seed ─────────────────────────────────────────────────────
-
-
-class TestCatalogSeed:
-    def test_trigger_returns_started(self, admin_client):
-        with patch("src.config.get_db_url", return_value="sqlite:///test.db"):
-            with patch("src.catalog.scryfall.download_bulk_data"):
-                with patch("src.catalog.seeder.seed_catalog"):
-                    resp = admin_client.post("/api/v1/admin/jobs/catalog-seed")
-
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["status"] == "started"
-        assert data["type"] == "catalog-seed"
-        assert "job_id" in data
-
-    def test_rate_limited_409(self, admin_client):
-        job_tracker.start("catalog-seed")
-
-        resp = admin_client.post("/api/v1/admin/jobs/catalog-seed")
-        assert resp.status_code == 409
-
-    def test_nonadmin_rejected(self, nonadmin_client):
-        resp = nonadmin_client.post("/api/v1/admin/jobs/catalog-seed")
-        assert resp.status_code == 403
-
-
-# ── Banlist sync ─────────────────────────────────────────────────────
-
-
-class TestBanlistSync:
-    def test_trigger_returns_started(self, admin_client):
-        with patch("src.config.get_db_url", return_value="sqlite:///test.db"):
-            with patch("src.collectors.banlist_sync.run_banlist_sync", new_callable=AsyncMock):
-                resp = admin_client.post("/api/v1/admin/jobs/banlist-sync")
-
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["status"] == "started"
-        assert data["type"] == "banlist-sync"
-        assert "job_id" in data
-
-    def test_rate_limited_409(self, admin_client):
-        job_tracker.start("banlist-sync")
-
-        resp = admin_client.post("/api/v1/admin/jobs/banlist-sync")
-        assert resp.status_code == 409
-
-    def test_nonadmin_rejected(self, nonadmin_client):
-        resp = nonadmin_client.post("/api/v1/admin/jobs/banlist-sync")
-        assert resp.status_code == 403
-
-
 # ── Job status ───────────────────────────────────────────────────────
 
 
 class TestJobStatus:
-    def test_returns_tracked_jobs(self, admin_client):
-        job_tracker.start("myp-sweep")
-
+    def test_returns_scan_runs(self, admin_client):
         resp = admin_client.get("/api/v1/admin/jobs/status")
         assert resp.status_code == 200
         data = resp.json()["data"]
-        assert "tracked_jobs" in data
-        assert "scan_runs" in data
-        assert len(data["tracked_jobs"]) == 1
-        assert data["tracked_jobs"][0]["job_type"] == "myp-sweep"
-
-    def test_empty_status(self, admin_client):
-        resp = admin_client.get("/api/v1/admin/jobs/status")
-        assert resp.status_code == 200
-        data = resp.json()["data"]
-        assert data["tracked_jobs"] == []
+        assert isinstance(data, list)
 
     def test_nonadmin_rejected(self, nonadmin_client):
         resp = nonadmin_client.get("/api/v1/admin/jobs/status")
+        assert resp.status_code == 403
+
+
+# ── Process price requests ───────────────────────────────────────────
+
+
+class TestProcessPriceRequests:
+    def test_no_pending_returns_no_pending(self, admin_client):
+        resp = admin_client.post("/api/v1/admin/jobs/process-price-requests")
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["status"] == "no_pending"
+
+    def test_nonadmin_rejected(self, nonadmin_client):
+        resp = nonadmin_client.post("/api/v1/admin/jobs/process-price-requests")
+        assert resp.status_code == 403
+
+
+# ── Snapshot prices ──────────────────────────────────────────────────
+
+
+class TestSnapshotPrices:
+    def test_trigger_returns_count(self, admin_client):
+        with patch("src.collectors.price_snapshot.run_daily_snapshot", return_value=0):
+            resp = admin_client.post("/api/v1/admin/jobs/snapshot-prices")
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert "observations_created" in data
+
+    def test_nonadmin_rejected(self, nonadmin_client):
+        resp = nonadmin_client.post("/api/v1/admin/jobs/snapshot-prices")
         assert resp.status_code == 403
 
 

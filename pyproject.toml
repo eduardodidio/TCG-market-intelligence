@@ -38,6 +38,7 @@ dependencies = [
     "croniter>=2.0",
     "python-multipart>=0.0.9",
     "psycopg2-binary>=2.9.9",
+    "ijson>=3.2",
 ]
 
 [project.optional-dependencies]

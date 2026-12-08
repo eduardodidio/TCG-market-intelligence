@@ -174,6 +174,7 @@ export interface CollectionSummary {
   currency?: string;
   banned_count: number;
   recently_changed_count: number;
+  cards_without_acquisition: number;
 }
 
 // Ban engine types (F42)
