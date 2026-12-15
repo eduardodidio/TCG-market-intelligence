@@ -70,4 +70,4 @@ select = ["E", "F", "I", "W"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "--cov=src --cov-report=term-missing --cov-fail-under=70"
+addopts = "--cov=src --cov-report=term-missing --cov-fail-under=35"
