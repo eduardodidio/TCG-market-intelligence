@@ -194,7 +194,7 @@ def _invalidate_db_caches() -> None:
         try:
             _create_market_data_service._instance.repo.engine.dispose()
         except Exception:
-            pass
+            log.warning("db_cache_invalidate_failed", target="market_data_service", exc_info=True)
         del _create_market_data_service._instance
         log.info("db_cache_invalidated", target="market_data_service")
 

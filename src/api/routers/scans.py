@@ -8,6 +8,7 @@ import threading
 from collections.abc import AsyncGenerator
 from datetime import datetime
 
+import structlog
 from fastapi import APIRouter, Depends, Query, Request
 from jose import JWTError
 from starlette.responses import StreamingResponse
@@ -134,7 +135,10 @@ def _validate_stream_auth(
                 if user_row and user_row.is_active:
                     return str(user_row.id)
         except JWTError:
-            pass
+            structlog.get_logger().debug(
+                "stream_auth_jwt_failed",
+                token_prefix=token[:8] if token else "none",
+            )
 
     # Try API key
     expected = os.environ.get("TCG_API_KEY")

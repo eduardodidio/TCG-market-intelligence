@@ -93,7 +93,7 @@ class TestListingsEndpoints:
     def test_browse_empty_listings(self, buyer_client):
         resp = buyer_client.get("/api/v1/marketplace/listings")
         assert resp.status_code == 200
-        data = resp.json()
+        data = resp.json()["data"]
         assert data["listings"] == []
         assert data["count"] == 0
 
@@ -106,7 +106,7 @@ class TestListingsEndpoints:
         share_code, _entry_id = _share_and_create_entry(repo, seller_client, seller)
         resp = seller_client.get(f"/api/v1/marketplace/listings/{share_code}")
         assert resp.status_code == 200
-        data = resp.json()
+        data = resp.json()["data"]
         assert "collection_info" in data
         info = data["collection_info"]
         assert "total_cards" in info
@@ -123,7 +123,7 @@ class TestListingsEndpoints:
             repo, seller.id, name_en="Dark Ritual", set_code="lea", collector_number="67"
         )
         resp = seller_client.get(f"/api/v1/marketplace/listings/{share_code}")
-        info = resp.json()["collection_info"]
+        info = resp.json()["data"]["collection_info"]
         assert info["total_cards"] >= 2
         assert "lea" in info["sets"]
 
@@ -133,7 +133,7 @@ class TestListingsEndpoints:
         share_code = resp.json()["share_code"]
         # Don't add any collection entries
         resp = seller_client.get(f"/api/v1/marketplace/listings/{share_code}")
-        info = resp.json()["collection_info"]
+        info = resp.json()["data"]["collection_info"]
         assert info["total_cards"] == 0
         assert info["sets"] == []
 
@@ -142,7 +142,7 @@ class TestListingsEndpoints:
         _share_and_create_entry(repo, seller_client, seller)
         resp = seller_client.get("/api/v1/marketplace/listings")
         assert resp.status_code == 200
-        assert resp.json()["count"] == 0
+        assert resp.json()["data"]["count"] == 0
 
     def test_browse_shows_others_shared_cards(self, repo, seller_client, buyer_client, seller):
         """Buyer can see seller's shared cards."""
@@ -162,7 +162,7 @@ class TestListingsEndpoints:
         )
         resp = buyer_client.get("/api/v1/marketplace/listings")
         assert resp.status_code == 200
-        data = resp.json()
+        data = resp.json()["data"]
         names = [listing["card_name_en"] for listing in data["listings"]]
         assert names == sorted(names)
 
@@ -176,7 +176,7 @@ class TestListingsEndpoints:
             "/api/v1/marketplace/listings", params={"sort_by": "price", "sort_dir": "desc"}
         )
         assert resp.status_code == 200
-        prices = [listing["latest_price"] for listing in resp.json()["listings"]]
+        prices = [listing["latest_price"] for listing in resp.json()["data"]["listings"]]
         assert prices[-1] is None
 
     def test_browse_invalid_sort_by_returns_422(self, buyer_client):
@@ -192,13 +192,13 @@ class TestListingSetsEndpoint:
     def test_no_shared_collections_returns_empty(self, buyer_client):
         resp = buyer_client.get("/api/v1/marketplace/listings/sets")
         assert resp.status_code == 200
-        assert resp.json() == {"sets": []}
+        assert resp.json()["data"] == {"sets": []}
 
     def test_returns_set_facets(self, repo, seller_client, buyer_client, seller):
         _share_and_create_entry(repo, seller_client, seller)
         resp = buyer_client.get("/api/v1/marketplace/listings/sets")
         assert resp.status_code == 200
-        sets = resp.json()["sets"]
+        sets = resp.json()["data"]["sets"]
         assert any(s["set_code"] == "lea" for s in sets)
         for s in sets:
             assert set(s.keys()) == {"set_code", "set_name", "count"}
@@ -207,7 +207,7 @@ class TestListingSetsEndpoint:
         _share_and_create_entry(repo, seller_client, seller)
         resp = seller_client.get("/api/v1/marketplace/listings/sets")
         assert resp.status_code == 200
-        assert resp.json()["sets"] == []
+        assert resp.json()["data"]["sets"] == []
 
     def test_anonymous_access_works(self, repo, seller_client, seller):
         """Anonymous (no auth) requests are not blocked."""
@@ -227,13 +227,13 @@ class TestListingSetsEndpoint:
         anon_client = TestClient(app)
         resp = anon_client.get("/api/v1/marketplace/listings/sets")
         assert resp.status_code == 200
-        assert any(s["set_code"] == "lea" for s in resp.json()["sets"])
+        assert any(s["set_code"] == "lea" for s in resp.json()["data"]["sets"])
 
     def test_not_shadowed_by_share_code_route(self, buyer_client):
         """`/listings/sets` must be matched by the static route, not {share_code}."""
         resp = buyer_client.get("/api/v1/marketplace/listings/sets")
         assert resp.status_code == 200
-        assert "sets" in resp.json()
+        assert "sets" in resp.json()["data"]
 
 
 class TestInterestEndpoints:
@@ -347,7 +347,7 @@ class TestMyTradesEndpoint:
     def test_my_trades_empty(self, buyer_client):
         resp = buyer_client.get("/api/v1/marketplace/my-trades")
         assert resp.status_code == 200
-        data = resp.json()
+        data = resp.json()["data"]
         assert data["trades"] == []
 
     def test_my_trades_shows_interests(self, repo, seller_client, buyer_client, seller):
@@ -358,11 +358,11 @@ class TestMyTradesEndpoint:
             json={"share_code": share_code, "entry_id": entry_id},
         )
 
-        buyer_trades = buyer_client.get("/api/v1/marketplace/my-trades").json()
+        buyer_trades = buyer_client.get("/api/v1/marketplace/my-trades").json()["data"]
         assert buyer_trades["count"] >= 1
         assert buyer_trades["trades"][0]["my_role"] == "buyer"
 
-        seller_trades = seller_client.get("/api/v1/marketplace/my-trades").json()
+        seller_trades = seller_client.get("/api/v1/marketplace/my-trades").json()["data"]
         assert seller_trades["count"] >= 1
         assert seller_trades["trades"][0]["my_role"] == "seller"
 

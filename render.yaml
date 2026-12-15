@@ -3,7 +3,7 @@ services:
     name: tedhc-market
     runtime: docker
     plan: free
-    region: oregon
+    region: ohio
     branch: main
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
@@ -14,8 +14,8 @@ services:
         generateValue: true
       - key: TCG_LIGA_DISABLED
         value: "1"
-      - key: TCG_DATABASE_URL
-        value: "sqlite:////data/tcg_market.db"
+      - key: DATABASE_URL
+        sync: false  # Set via Render dashboard — Neon PostgreSQL connection string
       - key: TCG_API_KEY
         sync: false
       - key: TCG_CORS_ORIGINS
@@ -24,15 +24,6 @@ services:
         value: "0"
       - key: TCG_ERROR_LOG_DIR
         value: /data/logs/errors
-      # Litestream R2 replication (set via Render dashboard)
-      - key: LITESTREAM_REPLICA_BUCKET
-        sync: false
-      - key: LITESTREAM_ENDPOINT
-        sync: false
-      - key: LITESTREAM_ACCESS_KEY_ID
-        sync: false
-      - key: LITESTREAM_SECRET_ACCESS_KEY
-        sync: false
     disk:
       name: tcg-data
       mountPath: /data

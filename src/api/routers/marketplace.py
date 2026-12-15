@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from src.api.deps import get_credit_service, get_current_user, get_db, get_optional_user
 from src.api.error_codes import ErrorCode, api_error
+from src.api.schemas.envelope import success_response
 from src.api.schemas.marketplace import (
     SharingToggle,
     TradeInterestRequest,
@@ -68,7 +69,7 @@ def browse_listings(
         sort_by=sort_by,
         sort_dir=sort_dir,
     )
-    return {"listings": listings, "count": len(listings)}
+    return success_response({"listings": listings, "count": len(listings)})
 
 
 @router.get("/listings/sets")
@@ -79,7 +80,7 @@ def list_listing_sets(
     """Return set facets for the marketplace listings. Excludes own cards if authenticated."""
     exclude_id = user.id if user else None
     sets = svc.get_listing_sets(exclude_user_id=exclude_id)
-    return {"sets": sets}
+    return success_response({"sets": sets})
 
 
 @router.get("/listings/{share_code}")
@@ -109,12 +110,14 @@ def get_shared_collection(
         search=search,
         share_code=share_code,
     )
-    return {
-        "share_code": share_code,
-        "collection_info": collection_info,
-        "listings": listings,
-        "count": len(listings),
-    }
+    return success_response(
+        {
+            "share_code": share_code,
+            "collection_info": collection_info,
+            "listings": listings,
+            "count": len(listings),
+        }
+    )
 
 
 @router.post("/interest")
@@ -148,7 +151,7 @@ def my_trades(
 ):
     """List user's trade interests (as buyer or seller)."""
     trades = svc.get_my_trades(user.id, limit=limit, offset=offset)
-    return {"trades": trades, "count": len(trades)}
+    return success_response({"trades": trades, "count": len(trades)})
 
 
 @router.post("/respond/{interest_id}")

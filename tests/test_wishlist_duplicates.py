@@ -204,7 +204,9 @@ class TestWishlistLimit:
 
         resp = client.post("/api/v1/wishlist", json={"card_id": overflow_id})
         assert resp.status_code == 400
-        assert "Maximum" in resp.json()["detail"]
+        body = resp.json()
+        detail = body["detail"]
+        assert "Maximum" in detail["message"]
 
 
 # ── Wishlist current_price ───────────────────────────────────

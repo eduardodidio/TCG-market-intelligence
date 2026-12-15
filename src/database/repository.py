@@ -1722,15 +1722,32 @@ class Repository:
             _do(own_session)
             own_session.commit()
 
-    def get_all_collection_entries(self) -> list[UserCollectionRow]:
+    def get_all_collection_entries(self, batch_size: int = 5000) -> list[UserCollectionRow]:
         """Return all user_collection rows (all users). READ-ONLY helper
-        used by the match-report CLI to iterate over the full collection."""
+        used by the match-report CLI to iterate over the full collection.
+
+        Uses server-side pagination to avoid loading the entire table into
+        memory at once. ``batch_size`` controls the page size.
+        """
+        results: list[UserCollectionRow] = []
+        last_id = 0
         with Session(self.engine) as session:
-            return list(
-                session.execute(select(UserCollectionRow).order_by(UserCollectionRow.id.asc()))
-                .scalars()
-                .all()
-            )
+            while True:
+                batch = list(
+                    session.execute(
+                        select(UserCollectionRow)
+                        .where(UserCollectionRow.id > last_id)
+                        .order_by(UserCollectionRow.id.asc())
+                        .limit(batch_size)
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not batch:
+                    break
+                results.extend(batch)
+                last_id = batch[-1].id
+        return results
 
     _COLLECTION_SORT_COLUMNS = {
         "name": "name_en",

@@ -6,10 +6,10 @@ from decimal import Decimal
 
 import structlog
 from fastapi import APIRouter, Depends, Query
-from fastapi.exceptions import HTTPException
 from sqlalchemy.orm import Session
 
 from src.api.deps import get_current_user, get_db
+from src.api.error_codes import ErrorCode, api_error
 from src.api.schemas.envelope import ApiResponse, success_response
 from src.api.schemas.wishlist import WishlistAddRequest, WishlistCheckResponse, WishlistItem
 from src.database.models import CardRow
@@ -115,7 +115,7 @@ def add_to_wishlist(
     with Session(repo.engine) as session:
         card = session.get(CardRow, request.card_id)
         if card is None:
-            raise HTTPException(status_code=404, detail="Card not found")
+            raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Card not found")
         card_name_en = card.name_en
         card_name_pt = card.name_pt
         card_set_code = card.set_code
@@ -125,9 +125,10 @@ def add_to_wishlist(
     # Check max items
     existing_ids = repo.get_wishlist_card_ids(user.id)
     if len(existing_ids) >= MAX_WISHLIST_ITEMS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Maximum {MAX_WISHLIST_ITEMS} wishlist items allowed",
+        raise api_error(
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            f"Maximum {MAX_WISHLIST_ITEMS} wishlist items allowed",
         )
 
     row = repo.add_wishlist_item(
@@ -143,7 +144,7 @@ def add_to_wishlist(
     )
 
     if row is None:
-        raise HTTPException(status_code=409, detail="Card already in wishlist")
+        raise api_error(409, ErrorCode.VALIDATION_ERROR, "Card already in wishlist")
 
     return success_response(
         WishlistItem(
@@ -173,7 +174,7 @@ def remove_from_wishlist(
     """Remove a card from the user's wishlist."""
     removed = repo.remove_wishlist_item(user.id, card_id)
     if not removed:
-        raise HTTPException(status_code=404, detail="Wishlist item not found")
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Wishlist item not found")
 
 
 @router.patch("/{card_id}/acquire", response_model=ApiResponse[dict])
@@ -185,7 +186,7 @@ def mark_acquired(
     """Mark a wishlist item as acquired."""
     updated = repo.mark_wishlist_acquired(user.id, card_id)
     if not updated:
-        raise HTTPException(status_code=404, detail="Wishlist item not found")
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Wishlist item not found")
     return success_response({"acquired": True})
 
 
@@ -199,7 +200,7 @@ def check_wishlist(
     try:
         ids = [int(x.strip()) for x in card_ids.split(",") if x.strip()]
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid card_ids format")
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Invalid card_ids format")
 
     wishlisted_ids = repo.get_wishlist_card_ids(user.id)
     matching = [cid for cid in ids if cid in wishlisted_ids]
