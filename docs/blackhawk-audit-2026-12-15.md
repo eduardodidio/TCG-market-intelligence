@@ -288,8 +288,16 @@ Cards ordered by priority (P0 > P1 > P2 > P3), ready for proactive execution.
 
 | Priority | Count | Status |
 |----------|-------|--------|
-| P0 | 2 | PENDING |
-| P1 | 9 | PENDING |
-| P2 | 14 | PENDING |
+| P0 | 2 | DONE (W0 — 73c23f5) |
+| P1 | 9 | DONE (W1+W5 — 73c23f5, f8b677f) |
+| P2 | 14 | 12 DONE (W2-W4), 2 PENDING (BH-008, BH-009) |
 | P3 | 10 | PENDING |
-| **TOTAL** | **35** | |
+| **TOTAL** | **35** | 23 DONE, 2 IN-PROGRESS, 10 PENDING |
+
+## EXECUTION LOG
+
+| Commit | Wave | Cards | Tests |
+|--------|------|-------|-------|
+| 73c23f5 | W0+W1 | BH-001–007, BH-011 | 5115 passed |
+| 4071cc8 | W2+W3 | BH-012–015, BH-019–020, BH-023–025 | ruff+tsc clean |
+| f8b677f | W4+W5 | BH-010, BH-016–018, BH-022 | 39 new tests |
