@@ -27,7 +27,7 @@ make run-backfill SET=dominaria-remastered LIMIT=5
 - Discovers all Magic cards available on MYP Cards (~48 pages of sets)
 - Collects current prices (min, average, TCG Player reference)
 - Collects historical price data (up to 3 years, weekly resolution)
-- Stores everything in SQLite with full idempotency (no duplicate observations)
+- Stores everything in Neon PostgreSQL with full idempotency (no duplicate observations)
 - Handles errors gracefully — failed cards are logged and can be retried
 - Architecture supports adding new sources (Liga Magic, Scryfall, etc.)
 - Computes analytics indicators: moving averages, ATH/ATL, volatility, momentum
@@ -94,8 +94,8 @@ python -m src.cli.main retry-failed
 | `analyze list` | List all cards with observation counts |
 | `analyze card <id>` | Compute analytics for a single card by external ID |
 | `canonize-all` | Bulk-canonize all unlinked collection entries |
-| `backup-r2` | Force a Litestream snapshot to Cloudflare R2 |
-| `restore-r2` | Restore SQLite database from R2 (`--confirm` required) |
+| `backup-r2` | _(deprecated — Neon PostgreSQL handles persistence)_ |
+| `restore-r2` | _(deprecated — Neon PostgreSQL handles persistence)_ |
 | `daily-snapshot` | Record one daily price observation per card (idempotent) |
 | `backfill-snapshots --days N [--dry-run]` | Forward-fill missing daily snapshots for the last N days; `--dry-run` only counts, no writes |
 | `bats/daily-snapshot.bat` | Windows Task Scheduler entry point for `daily-snapshot` (manual/backfill fallback — the primary snapshot runs automatically at the end of `liga-sweep`) |
@@ -108,7 +108,7 @@ python -m src.cli.main retry-failed
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--db` | `sqlite:///tcg_market.db` | Database connection string |
+| `--db` | `DATABASE_URL` env var or `sqlite:///tcg_market.db` | Database connection string |
 | `--set` | all sets | Only collect from this set slug |
 | `--limit` | unlimited | Max cards to process |
 | `--dry-run` | off | Don't write to database |
@@ -425,7 +425,7 @@ collection-specific intelligence (portfolio value, coverage, per-card images).
 - **Match report** -- `match-report` CLI command runs a dry-run search
   against MYP Cards and reports matched/ambiguous/unmatched coverage
   before any destructive operations
-- **DB maintenance** -- `db-backup` creates timestamped SQLite backups;
+- **DB maintenance** -- `db-backup` creates timestamped database backups;
   `db-cleanup` removes cards, source_cards, and price_observations not
   linked to the user's collection (with automatic backup)
 - **Sync pipeline** -- `sync-collection` CLI command orchestrates search,
@@ -869,7 +869,7 @@ Centralized error capture and admin visibility for all application errors:
 - **Error capture** -- all unhandled API exceptions and scan/provider errors
   are captured via `ErrorLogger` with pluggable sinks (DB + JSONL). Request
   context (method, path, user, params) and full tracebacks are preserved.
-- **Dual storage** -- errors are written to both an `error_log` SQLite table
+- **Dual storage** -- errors are written to both an `error_log` database table
   (for admin UI queries) and a JSON Lines file (`logs/errors/errors.jsonl`)
   structured for Claude-assisted debugging.
 - **Admin panel** -- new "Application Errors" accordion on the admin page
@@ -882,36 +882,20 @@ Centralized error capture and admin visibility for all application errors:
   errors via global logger, so background task failures are visible in the
   admin panel alongside request-triggered errors.
 
-### F94 -- Collection Persistence (Litestream + R2) (2026-08-31)
+### Database Persistence -- Neon PostgreSQL (ADR-0011)
 
-SQLite database persistence across Render free tier cold starts via
-continuous WAL replication to Cloudflare R2:
+Production database is **Neon PostgreSQL** (serverless, us-east region).
+Data persists between deploys -- no push-db or Litestream needed.
 
-- **Litestream sidecar** -- Litestream binary installed in Docker image,
-  wraps the app process via `-exec`. Continuously streams SQLite WAL
-  changes to an S3-compatible bucket (Cloudflare R2 free tier).
-- **Auto-restore on startup** -- `render-start.sh` runs
-  `litestream restore -if-replica-exists` before booting the app. First
-  deploy (no backup) starts fresh; subsequent cold starts restore the
-  latest snapshot in ~2-5 seconds.
-- **Zero app changes** -- Litestream is transparent to SQLite. No ORM or
-  query changes needed.
-- **CLI commands** -- `backup-r2` (force snapshot to R2) and `restore-r2`
-  (pull latest from R2, with `--confirm` safety). Both require Litestream
-  binary and R2 env vars.
-- **Health endpoint** -- `/health` now reports `db.exists`, `db.size_mb`,
-  and `replication.enabled`/`replication.provider`.
-- **Graceful fallback** -- if `LITESTREAM_REPLICA_BUCKET` is not set, app
-  starts without replication (same as before).
-- **Architecture decision:** [ADR-0010](docs/adr/0010-sqlite-persistence-litestream.md)
-
-**R2 setup:**
-1. Create a Cloudflare R2 bucket (free tier: 10GB, 10M ops/mo)
-2. Generate an R2 API token with Object Read & Write permissions
-3. Set 4 env vars on Render dashboard: `LITESTREAM_REPLICA_BUCKET`,
-   `LITESTREAM_ENDPOINT`, `LITESTREAM_ACCESS_KEY_ID`,
-   `LITESTREAM_SECRET_ACCESS_KEY`
-4. Next deploy auto-restores and replicates
+- **`DATABASE_URL`** env var points to the Neon pooled connection string
+  (`postgresql://...?sslmode=require`).
+- **Local development** can use SQLite (without `.env`) or connect to the
+  same Neon instance (with `.env` containing `DATABASE_URL`).
+- **Cold start** -- Neon has ~1-2s cold start after 5min idle; SQLAlchemy
+  `pool_pre_ping` handles reconnection transparently.
+- **Backups** -- managed via Neon dashboard (point-in-time restore).
+- **Architecture decision:** [ADR-0011](docs/adr/0011-neon-postgresql.md)
+- _(F94 Litestream + R2 replication is superseded and no longer used.)_
 
 ### Gap Analysis & UX Hardening (2026-09-02)
 
@@ -947,8 +931,7 @@ identified 34 gaps. Five features shipped in a single parallel batch:
   Inline edit save feedback (emerald checkmark flash).
 
 - **F99 Data Integrity Hardening** -- Foreign key constraints added to 11
-  tables via SQLite table-rebuild migration. `PRAGMA foreign_keys=ON` per
-  connection. Composite indexes on 4 hot query paths. Orphan cleanup CLI
+  tables. Composite indexes on 4 hot query paths. Orphan cleanup CLI
   command (`cleanup-orphans`). Sync collection pipeline wrapped in atomic
   transaction (rollback on failure). Exchange rate fallback with
   bidirectional 7-day search. N+1 query fix in `link_orphan_source_cards`
@@ -1264,7 +1247,7 @@ TEDHC Market deploys as a single web service on [Render](https://render.com).
 2. Create a new Web Service → select Docker runtime
 3. Use the `render.yaml` Blueprint for auto-configuration
 4. Set `TCG_CORS_ORIGINS` to your Render URL after first deploy
-5. (Recommended) Set up Litestream + R2 for database persistence (see F94 above)
+5. Set `DATABASE_URL` to your Neon PostgreSQL pooled connection string
 
 **Environment variables:** see `.env.example` for the full reference.
 
