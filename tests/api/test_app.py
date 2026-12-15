@@ -25,11 +25,10 @@ class TestCreateApp:
         response = client.get("/health")
         assert response.status_code == 200
         data = response.json()
-        assert data["status"] == "ok"
+        assert data["status"] in ("ok", "degraded")
         assert "db" in data
-        assert "replication" in data
-        assert isinstance(data["db"]["exists"], bool)
-        assert isinstance(data["replication"]["enabled"], bool)
+        assert isinstance(data["db"]["connected"], bool)
+        assert "dialect" in data["db"]
 
 
 class TestRouterMounting:

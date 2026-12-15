@@ -352,30 +352,38 @@ def create_app() -> FastAPI:
     # Health check (outside /api/v1)
     @app.get("/health")
     def health_check():
+        from sqlalchemy import text
+
         from src.config import get_db_url
+        from src.database.repository import Repository
 
         db_url = get_db_url()
-        db_info: dict = {"exists": False, "size_mb": 0}
+        db_info: dict = {"connected": False, "dialect": "unknown"}
+
         try:
-            from src.database.backup import extract_db_path
+            if db_url.startswith("sqlite"):
+                db_info["dialect"] = "sqlite"
+                from src.database.backup import extract_db_path
 
-            db_path = extract_db_path(db_url)
-            db_file = Path(db_path)
-            if db_file.exists():
-                db_info["exists"] = True
-                db_info["size_mb"] = round(db_file.stat().st_size / (1024 * 1024), 2)
-        except Exception:
-            pass
+                db_path = extract_db_path(db_url)
+                db_file = Path(db_path)
+                if db_file.exists():
+                    db_info["connected"] = True
+                    db_info["size_mb"] = round(db_file.stat().st_size / (1024 * 1024), 2)
+            else:
+                db_info["dialect"] = "postgresql"
+                repo = Repository(db_url=db_url)
+                with repo.engine.connect() as conn:
+                    conn.execute(text("SELECT 1"))
+                db_info["connected"] = True
+        except Exception as exc:
+            db_info["error"] = str(exc)[:200]
 
-        replication = {
-            "enabled": bool(os.environ.get("LITESTREAM_REPLICA_BUCKET")),
-            "provider": "litestream-r2" if os.environ.get("LITESTREAM_REPLICA_BUCKET") else None,
-        }
+        status = "ok" if db_info["connected"] else "degraded"
 
         return {
-            "status": "ok",
+            "status": status,
             "db": db_info,
-            "replication": replication,
         }
 
     # Serve frontend SPA (production: built files in frontend/dist/)

@@ -19,7 +19,7 @@ class TestLifespanSchedulerDisabled:
             with TestClient(app) as client:
                 resp = client.get("/health")
                 assert resp.status_code == 200
-                assert resp.json()["status"] == "ok"
+                assert resp.json()["status"] in ("ok", "degraded")
 
     def test_no_scheduler_attribute_when_disabled(self) -> None:
         with patch.dict(os.environ, {"TCG_SCHEDULER_DISABLED": "1"}):
