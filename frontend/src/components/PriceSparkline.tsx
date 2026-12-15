@@ -1,3 +1,4 @@
+import React from "react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
 
 interface PriceSparklineProps {
@@ -10,7 +11,7 @@ interface PriceSparklineProps {
  * Mini sparkline chart showing 7-day price trend.
  * Green if prices went up, red if down, gray if flat or insufficient data.
  */
-export function PriceSparkline({ prices, width = 60, height = 24 }: PriceSparklineProps) {
+export const PriceSparkline = React.memo(function PriceSparkline({ prices, width = 60, height = 24 }: PriceSparklineProps) {
   if (prices.length < 2) {
     return <div style={{ width, height }} data-testid="price-sparkline-empty" />;
   }
@@ -37,4 +38,4 @@ export function PriceSparkline({ prices, width = 60, height = 24 }: PriceSparkli
       </ResponsiveContainer>
     </div>
   );
-}
+});

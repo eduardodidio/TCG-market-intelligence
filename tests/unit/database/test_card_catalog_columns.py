@@ -174,7 +174,8 @@ class TestCardMigrationIdempotent:
         """Running _ensure_columns twice does not raise errors."""
         repo = Repository(db_url="sqlite:///:memory:")
         # _ensure_columns already ran in __init__, call it again
-        repo._ensure_columns()
+        with repo.engine.begin() as conn:
+            repo._ensure_columns(conn)
 
         # Verify columns exist
         inspector = inspect(repo.engine)
@@ -209,7 +210,8 @@ class TestCardMigrationIdempotent:
         repo = Repository.__new__(Repository)
         repo.engine = engine
         repo._setup_sqlite_pragmas()
-        repo._ensure_columns()
+        with engine.begin() as conn:
+            repo._ensure_columns(conn)
 
         inspector = inspect(engine)
         columns = {col["name"] for col in inspector.get_columns("cards")}

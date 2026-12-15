@@ -27,7 +27,7 @@ export function AddToWishlistButton({
       if (res.data) {
         setWishlisted(res.data.wishlisted.includes(cardId));
       }
-    });
+    }).catch(() => { /* initial state check is best-effort */ });
     return () => {
       cancelled = true;
     };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -75,7 +75,7 @@ interface CollectionMoversProps {
   investmentOnly?: boolean;
 }
 
-export function CollectionMovers({ days = 7, limit = 5, investmentOnly = false }: CollectionMoversProps) {
+export const CollectionMovers = React.memo(function CollectionMovers({ days = 7, limit = 5, investmentOnly = false }: CollectionMoversProps) {
   const { t } = useTranslation();
   const [data, setData] = useState<CollectionMoversData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -217,4 +217,4 @@ export function CollectionMovers({ days = 7, limit = 5, investmentOnly = false }
       </div>
     </div>
   );
-}
+});

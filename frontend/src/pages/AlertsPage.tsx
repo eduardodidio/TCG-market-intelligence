@@ -8,6 +8,8 @@ import { Breadcrumb } from "../components/Breadcrumb";
 import { CardSearchAlertModal } from "../components/CardSearchAlertModal";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingSpinner } from "../components/LoadingSpinner";
+import { useCurrency } from "../hooks/useCurrency";
+import { formatCurrency } from "../utils/format";
 import type { AlertResponse, AlertNotificationResponse } from "../types/alerts";
 
 type Tab = "active" | "triggered";
@@ -164,6 +166,7 @@ function ActiveAlertsTab({
   onUpdate: () => void;
 }) {
   const { t } = useTranslation();
+  const { currency } = useCurrency();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editValue, setEditValue] = useState("");
   const [saving, setSaving] = useState(false);
@@ -239,7 +242,7 @@ function ActiveAlertsTab({
                 {isEditing ? (
                   <span className="inline-flex items-center gap-1">
                     {t(`alerts.direction_${alert.direction}`)}{" "}
-                    <span className="text-slate-300">R$</span>
+                    <span className="text-slate-300">{currency === "USD" ? "$" : "R$"}</span>
                     <input
                       type="number"
                       step="0.01"
@@ -277,7 +280,7 @@ function ActiveAlertsTab({
                   <span>
                     {t(`alerts.direction_${alert.direction}`)}{" "}
                     <span className="font-medium text-slate-300">
-                      R$ {alert.target_price.toFixed(2)}
+                      {formatCurrency(alert.target_price, currency)}
                     </span>
                     <button
                       onClick={() => handleStartEdit(alert)}
@@ -294,7 +297,7 @@ function ActiveAlertsTab({
               </div>
               {alert.current_price != null && (
                 <p className={`text-xs mt-0.5 ${priceColor}`} data-testid="alert-current-price">
-                  {t("alerts.currentPrice", { price: alert.current_price.toFixed(2) })}
+                  {t("alerts.currentPrice", { price: formatCurrency(alert.current_price, currency) })}
                   {" "}
                   ({getPercentLabel(alert)})
                 </p>
@@ -358,6 +361,7 @@ function TriggeredAlertsTab({
   onMarkAllRead: () => void;
 }) {
   const { t } = useTranslation();
+  const { currency } = useCurrency();
 
   if (loading) return <LoadingSpinner message={t("common.loading")} />;
 
@@ -413,13 +417,13 @@ function TriggeredAlertsTab({
                 <p className="text-xs text-slate-400 mt-1">
                   {t(`alerts.direction_${alert.direction}`)}{" "}
                   <span className="font-medium text-slate-300">
-                    R$ {alert.target_price.toFixed(2)}
+                    {formatCurrency(alert.target_price, currency)}
                   </span>
                 </p>
                 {notif && (
                   <p className="text-xs text-slate-400 mt-0.5">
-                    {notif.old_price !== null ? `R$ ${notif.old_price.toFixed(2)}` : "--"}{" "}
-                    &rarr; R$ {notif.new_price.toFixed(2)}
+                    {notif.old_price !== null ? formatCurrency(notif.old_price, currency) : "--"}{" "}
+                    &rarr; {formatCurrency(notif.new_price, currency)}
                   </p>
                 )}
                 {alert.triggered_at && (

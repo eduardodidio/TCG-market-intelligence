@@ -213,7 +213,8 @@ describe("DeckView page", () => {
       expect(screen.getByTestId("value-panel")).toBeDefined();
     });
 
-    expect(screen.getByTestId("deck-total-value").textContent).toBe("R$ 20.00");
+    // formatCurrency uses pt-BR locale: "R$\u00a020,00"
+    expect(screen.getByTestId("deck-total-value").textContent).toContain("20,00");
   });
 
   it("shows value change in value panel", async () => {

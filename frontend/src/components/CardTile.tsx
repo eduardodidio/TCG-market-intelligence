@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { CardSummary } from "../types/api";
@@ -25,7 +25,7 @@ export interface CardTileProps {
   isFoil?: boolean;
 }
 
-export function CardTile({ card, trend, onPriceRefreshed, linkTo, isFoil }: CardTileProps) {
+export const CardTile = React.memo(function CardTile({ card, trend, onPriceRefreshed, linkTo, isFoil }: CardTileProps) {
   const { t } = useTranslation();
   const { currency } = useCurrency();
   const { getCardName } = useCardName();
@@ -279,4 +279,4 @@ export function CardTile({ card, trend, onPriceRefreshed, linkTo, isFoil }: Card
     )}
     </Card3DTilt>
   );
-}
+});

@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { useCurrency } from "../hooks/useCurrency";
+import { formatCurrency } from "../utils/format";
 
 interface ArbitrageBadgeProps {
   mypPrice: number | null;
@@ -13,6 +15,7 @@ interface ArbitrageBadgeProps {
  */
 export function ArbitrageBadge({ mypPrice, tcgPrice }: ArbitrageBadgeProps) {
   const { t } = useTranslation();
+  const { currency } = useCurrency();
 
   if (mypPrice == null && tcgPrice == null) {
     return null;
@@ -28,8 +31,8 @@ export function ArbitrageBadge({ mypPrice, tcgPrice }: ArbitrageBadgeProps) {
         className="inline-flex items-center gap-1 text-xs font-medium text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded"
         data-testid="arbitrage-badge"
         title={t("arbitrage.tooltip", {
-          myp: `R$ ${mypPrice.toFixed(2)}`,
-          tcg: `R$ ${tcgPrice.toFixed(2)}`,
+          myp: formatCurrency(mypPrice, currency),
+          tcg: formatCurrency(tcgPrice, currency),
           defaultValue: "MYP: {{myp}} | TCG: {{tcg}}",
         })}
       >

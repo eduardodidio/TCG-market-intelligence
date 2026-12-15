@@ -1,3 +1,5 @@
+import React from "react";
+
 interface FilterOption {
   label: string;
   value: string;
@@ -10,7 +12,7 @@ interface FilterChipsProps {
   onSelect: (value: string | null) => void;
 }
 
-export function FilterChips({ options, selected, onSelect }: FilterChipsProps) {
+export const FilterChips = React.memo(function FilterChips({ options, selected, onSelect }: FilterChipsProps) {
   return (
     <div
       className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin"
@@ -54,4 +56,4 @@ export function FilterChips({ options, selected, onSelect }: FilterChipsProps) {
       ))}
     </div>
   );
-}
+});

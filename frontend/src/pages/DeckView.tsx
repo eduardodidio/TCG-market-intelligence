@@ -11,6 +11,8 @@ import { DeckCardTile } from "../components/DeckCardTile";
 import { DeckEvaluationPanel } from "../components/DeckEvaluationPanel";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { GoldfishPanel } from "../components/GoldfishPanel";
+import { useCurrency } from "../hooks/useCurrency";
+import { formatCurrency } from "../utils/format";
 import type { DeckDetail, DeckValueDetail } from "../types/api";
 
 export function DeckView() {
@@ -31,6 +33,7 @@ export function DeckView() {
   const [editName, setEditName] = useState("");
   const [editingDesc, setEditingDesc] = useState(false);
   const [editDesc, setEditDesc] = useState("");
+  const { currency } = useCurrency();
   const [activeTab, setActiveTab] = useState<"cards" | "evaluation" | "goldfish">(() => {
     const tabParam = searchParams.get("tab");
     if (tabParam === "evaluation") return "evaluation";
@@ -59,7 +62,7 @@ export function DeckView() {
     if (!id) return;
     fetchDeckValue(Number(id), valuePeriod).then((resp) => {
       if (resp.data) setValueData(resp.data);
-    });
+    }).catch(() => { /* value data is supplementary */ });
   }, [id, valuePeriod]);
 
   const handleDelete = async () => {
@@ -297,7 +300,7 @@ export function DeckView() {
                 <p className="text-xs text-slate-400 uppercase">{t("topDecks.totalValue")}</p>
                 <p className="text-xl font-bold text-white" data-testid="deck-total-value">
                   {valueData.total_value !== null
-                    ? `R$ ${valueData.total_value.toFixed(2)}`
+                    ? formatCurrency(valueData.total_value, currency)
                     : t("metrics.notAvailable")}
                 </p>
               </div>

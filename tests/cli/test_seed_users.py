@@ -35,25 +35,21 @@ class TestSeedUsers:
         # Verify password matches the env var
         assert verify_password("test-password-123", user1.password_hash)
 
-    def test_uses_default_password_when_no_env(self, tmp_path, monkeypatch):
+    def test_fails_when_no_env_password(self, tmp_path, monkeypatch):
         db_path = tmp_path / "test_seed_default.db"
         db_url = f"sqlite:///{db_path}"
 
         monkeypatch.delenv("TCG_SEED_PASSWORD", raising=False)
         runner = CliRunner()
         result = runner.invoke(cli, ["seed-users", "--db", db_url])
-        assert result.exit_code == 0
+        assert result.exit_code == 1
+        assert "TCG_SEED_PASSWORD" in result.output
 
-        # Verify default password mudar@123 works
-        repo = Repository(db_url=db_url)
-        user = repo.get_user_by_email("eduardorutkoskididio@gmail.com")
-        assert user is not None
-        assert verify_password("mudar@123", user.password_hash)
-
-    def test_idempotent_second_run(self, tmp_path):
+    def test_idempotent_second_run(self, tmp_path, monkeypatch):
         db_path = tmp_path / "test_seed2.db"
         db_url = f"sqlite:///{db_path}"
 
+        monkeypatch.setenv("TCG_SEED_PASSWORD", "test-pw")
         runner = CliRunner()
         # First run
         result1 = runner.invoke(cli, ["seed-users", "--db", db_url])
@@ -66,10 +62,11 @@ class TestSeedUsers:
         assert "Skipped (exists): eduardorutkoskididio@gmail.com" in result2.output
         assert "Created" not in result2.output
 
-    def test_reassigns_orphaned_collection_entries(self, tmp_path):
+    def test_reassigns_orphaned_collection_entries(self, tmp_path, monkeypatch):
         db_path = tmp_path / "test_seed_reassign.db"
         db_url = f"sqlite:///{db_path}"
 
+        monkeypatch.setenv("TCG_SEED_PASSWORD", "test-pw")
         # Create repo and tables, insert orphaned collection entries
         repo = Repository(db_url=db_url)
         with Session(repo.engine) as session:
@@ -107,10 +104,11 @@ class TestSeedUsers:
             for entry in entries:
                 assert entry.user_id == primary_uid
 
-    def test_no_reassignment_when_already_correct(self, tmp_path):
+    def test_no_reassignment_when_already_correct(self, tmp_path, monkeypatch):
         db_path = tmp_path / "test_seed_no_reassign.db"
         db_url = f"sqlite:///{db_path}"
 
+        monkeypatch.setenv("TCG_SEED_PASSWORD", "test-pw")
         runner = CliRunner()
         # First run creates users (no collection entries to reassign)
         result = runner.invoke(cli, ["seed-users", "--db", db_url])
@@ -125,7 +123,7 @@ class TestSeedGuestUser:
         db_path = tmp_path / "test_guest.db"
         db_url = f"sqlite:///{db_path}"
         if monkeypatch:
-            monkeypatch.delenv("TCG_SEED_PASSWORD", raising=False)
+            monkeypatch.setenv("TCG_SEED_PASSWORD", "test-seed-pw")
         runner = CliRunner()
         result = runner.invoke(cli, ["seed-users", "--db", db_url])
         repo = Repository(db_url=db_url)
@@ -223,8 +221,7 @@ class TestSeedGuestUser:
         """Collection entries should be reassigned to admin user, not guest."""
         db_path = tmp_path / "test_guest_reassign.db"
         db_url = f"sqlite:///{db_path}"
-        if monkeypatch:
-            monkeypatch.delenv("TCG_SEED_PASSWORD", raising=False)
+        monkeypatch.setenv("TCG_SEED_PASSWORD", "test-seed-pw")
 
         repo = Repository(db_url=db_url)
         with Session(repo.engine) as session:

@@ -34,17 +34,13 @@ def list_wishlist(
 ):
     """List the current user's wishlist items."""
     if acquired is not None and acquired:
-        # Only acquired items: fetch all, filter in-memory
-        all_items, _ = repo.get_wishlist(
+        items, total = repo.get_wishlist(
             user.id,
-            include_acquired=True,
+            acquired_only=True,
             search=search,
-            limit=1000,
-            offset=0,
+            limit=limit,
+            offset=offset,
         )
-        filtered = [i for i in all_items if i.is_acquired == 1]
-        total = len(filtered)
-        items = filtered[offset : offset + limit]
     elif acquired is not None and not acquired:
         items, total = repo.get_wishlist(
             user.id,

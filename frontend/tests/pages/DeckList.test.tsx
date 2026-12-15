@@ -160,8 +160,8 @@ describe("DeckList page", () => {
     const badges = screen.getAllByTestId("deck-value-badge");
     expect(badges.length).toBeGreaterThanOrEqual(1);
 
-    // First deck has value R$ 150.50
-    expect(badges[0].textContent).toContain("R$ 150.50");
+    // First deck has value formatted via formatCurrency (pt-BR locale)
+    expect(badges[0].textContent).toContain("150,50");
   });
 
   it("shows N/A when total_value is null", async () => {

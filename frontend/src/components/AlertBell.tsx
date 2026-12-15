@@ -2,11 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAlertNotifications } from "../hooks/useAlertNotifications";
-
-function formatPrice(price: number | null): string {
-  if (price === null) return "--";
-  return `R$ ${price.toFixed(2)}`;
-}
+import { useCurrency } from "../hooks/useCurrency";
+import { formatCurrency } from "../utils/format";
 
 function timeAgo(dateStr: string, t: (key: string, options?: Record<string, unknown>) => string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -23,6 +20,7 @@ export function AlertBell() {
   const { t } = useTranslation();
   const { notifications, unreadCount, markAllRead } =
     useAlertNotifications();
+  const { currency } = useCurrency();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -118,7 +116,7 @@ export function AlertBell() {
                         {n.card_name}
                       </p>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        {formatPrice(n.old_price)} → {formatPrice(n.new_price)}
+                        {formatCurrency(n.old_price, currency)} → {formatCurrency(n.new_price, currency)}
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {timeAgo(n.notified_at, t)}

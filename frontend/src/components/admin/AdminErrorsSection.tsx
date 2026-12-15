@@ -36,6 +36,8 @@ function ErrorDetailView({ errorId }: { errorId: string }) {
       if (cancelled) return;
       if (resp.data) setDetail(resp.data);
       setLoading(false);
+    }).catch(() => {
+      if (!cancelled) setLoading(false);
     });
     return () => {
       cancelled = true;

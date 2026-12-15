@@ -187,7 +187,8 @@ describe("AdminPriceRequestsSection", () => {
     // Row 2: Counterspell - completed with price
     const row2 = screen.getByTestId("price-request-row-2");
     expect(row2).toHaveTextContent("Counterspell");
-    expect(row2).toHaveTextContent("R$ 2.50");
+    // formatCurrency uses pt-BR locale: "R$\u00a02,50"
+    expect(row2).toHaveTextContent("2,50");
     expect(row2).toHaveTextContent("completed");
 
     // Row 3: Dark Ritual - failed with error

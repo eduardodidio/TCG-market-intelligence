@@ -29,7 +29,7 @@ export function Settings() {
       }).then(() => {
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);
-      });
+      }).catch(() => { /* preference sync is best-effort */ });
     }, 500);
     return () => clearTimeout(timer);
   }, [currency, language, user]);

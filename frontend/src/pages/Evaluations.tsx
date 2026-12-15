@@ -8,12 +8,15 @@ import {
 } from "../api/evaluations";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { useCurrency } from "../hooks/useCurrency";
+import { formatCurrency } from "../utils/format";
 import type { EvalEntry } from "../api/evaluations";
 import { Breadcrumb } from "../components/Breadcrumb";
 
 export function Evaluations() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { currency } = useCurrency();
   const [entries, setEntries] = useState<EvalEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -179,7 +182,7 @@ export function Evaluations() {
                   </td>
                   <td className="py-3 px-4">
                     {entry.price_at_add != null
-                      ? `R$ ${entry.price_at_add.toFixed(2)}`
+                      ? formatCurrency(entry.price_at_add, currency)
                       : "--"}
                   </td>
                   <td className="py-3 px-4 text-xs text-slate-400">

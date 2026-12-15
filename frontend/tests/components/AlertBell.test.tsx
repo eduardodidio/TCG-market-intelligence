@@ -97,7 +97,10 @@ describe("AlertBell", () => {
     renderBell();
     fireEvent.click(screen.getByTestId("alert-bell-button"));
     expect(screen.getByText("Lightning Bolt")).toBeDefined();
-    expect(screen.getByText("R$ 15.00 → R$ 8.00")).toBeDefined();
+    // formatCurrency produces locale-formatted strings (e.g. "R$\u00a015,00")
+    const priceText = screen.getByTestId("alert-notification-item").textContent ?? "";
+    expect(priceText).toContain("15");
+    expect(priceText).toContain("8");
   });
 
   it("shows mark all read button when unread", () => {

@@ -766,7 +766,10 @@ def seed_users(db):
 
     log = structlog.get_logger()
 
-    password = os.environ.get("TCG_SEED_PASSWORD", "mudar@123")
+    password = os.environ.get("TCG_SEED_PASSWORD")
+    if not password:
+        click.echo("Error: TCG_SEED_PASSWORD env var is required.", err=True)
+        raise SystemExit(1)
 
     SEED_USERS = [
         {

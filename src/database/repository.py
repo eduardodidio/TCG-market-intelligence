@@ -70,7 +70,8 @@ class Repository:
         self.engine = create_engine(db_url, **kwargs)
         self._setup_sqlite_pragmas()
         Base.metadata.create_all(self.engine)
-        self._ensure_columns()
+        with self.engine.begin() as conn:
+            self._ensure_columns(conn)
         self._ensure_fk_constraints()
 
     def _setup_sqlite_pragmas(self) -> None:
@@ -83,45 +84,39 @@ class Repository:
                 cursor.execute("PRAGMA foreign_keys=ON")
                 cursor.close()
 
-    def _ensure_columns(self) -> None:
-        """Add missing columns to existing tables (SQLite migration)."""
-        insp = inspect(self.engine)
+    def _ensure_columns(self, conn) -> None:
+        """Add missing columns to existing tables (SQLite migration).
+
+        Receives an active connection (from engine.begin()) so all ALTERs
+        run inside a single transaction.
+        """
+        insp = inspect(conn)
         if "users" in insp.get_table_names():
             columns = {col["name"] for col in insp.get_columns("users")}
             if "preferred_language" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE users ADD COLUMN preferred_language VARCHAR(10) DEFAULT 'en'"
-                    conn.execute(text(sql))
+                conn.execute(
+                    text("ALTER TABLE users ADD COLUMN preferred_language VARCHAR(10) DEFAULT 'en'")
+                )
             if "is_admin" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0"
-                    conn.execute(text(sql))
+                conn.execute(text("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0"))
             if "password_expires_at" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE users ADD COLUMN password_expires_at DATETIME"
-                    conn.execute(text(sql))
+                conn.execute(text("ALTER TABLE users ADD COLUMN password_expires_at DATETIME"))
             if "role" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'admin'"
-                    conn.execute(text(sql))
+                conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'admin'"))
         if "user_collection" in insp.get_table_names():
             columns = {col["name"] for col in insp.get_columns("user_collection")}
             if "set_name_pt" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE user_collection ADD COLUMN set_name_pt VARCHAR(200)"
-                    conn.execute(text(sql))
+                conn.execute(
+                    text("ALTER TABLE user_collection ADD COLUMN set_name_pt VARCHAR(200)")
+                )
             if "notes" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE user_collection ADD COLUMN notes VARCHAR(500)"
-                    conn.execute(text(sql))
+                conn.execute(text("ALTER TABLE user_collection ADD COLUMN notes VARCHAR(500)"))
             if "acquisition_price" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE user_collection ADD COLUMN acquisition_price NUMERIC(12,2)"
-                    conn.execute(text(sql))
+                conn.execute(
+                    text("ALTER TABLE user_collection ADD COLUMN acquisition_price NUMERIC(12,2)")
+                )
             if "acquired_at" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE user_collection ADD COLUMN acquired_at DATE"
-                    conn.execute(text(sql))
+                conn.execute(text("ALTER TABLE user_collection ADD COLUMN acquired_at DATE"))
         if "cards" in insp.get_table_names():
             columns = {col["name"] for col in insp.get_columns("cards")}
             new_card_columns = {
@@ -134,24 +129,20 @@ class Repository:
             }
             for col_name, col_type in new_card_columns.items():
                 if col_name not in columns:
-                    with self.engine.begin() as conn:
-                        sql = f"ALTER TABLE cards ADD COLUMN {col_name} {col_type}"
-                        conn.execute(text(sql))
+                    conn.execute(text(f"ALTER TABLE cards ADD COLUMN {col_name} {col_type}"))
             # Ensure indexes exist for new filter columns
-            with self.engine.begin() as conn:
-                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_card_rarity ON cards (rarity)"))
-                conn.execute(
-                    text(
-                        "CREATE INDEX IF NOT EXISTS"
-                        " ix_card_color_identity ON cards (color_identity)"
-                    )
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_card_rarity ON cards (rarity)"))
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS" " ix_card_color_identity ON cards (color_identity)"
                 )
+            )
         if "credit_balances" in insp.get_table_names():
             columns = {col["name"] for col in insp.get_columns("credit_balances")}
             if "last_monthly_grant_at" not in columns:
-                with self.engine.begin() as conn:
-                    sql = "ALTER TABLE credit_balances ADD COLUMN last_monthly_grant_at DATETIME"
-                    conn.execute(text(sql))
+                conn.execute(
+                    text("ALTER TABLE credit_balances" " ADD COLUMN last_monthly_grant_at DATETIME")
+                )
 
     def _ensure_fk_constraints(self) -> None:
         """Add FK constraints to existing tables that lack them.
@@ -4852,6 +4843,7 @@ class Repository:
         self,
         user_id: int,
         include_acquired: bool = True,
+        acquired_only: bool = False,
         search: str | None = None,
         limit: int = 50,
         offset: int = 0,
@@ -4859,7 +4851,9 @@ class Repository:
         """Return the user's wishlist items and total count."""
         with Session(self.engine) as session:
             query = select(WishlistRow).where(WishlistRow.user_id == user_id)
-            if not include_acquired:
+            if acquired_only:
+                query = query.where(WishlistRow.is_acquired == 1)
+            elif not include_acquired:
                 query = query.where(WishlistRow.is_acquired == 0)
             if search:
                 pattern = f"%{search}%"

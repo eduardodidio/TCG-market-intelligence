@@ -15,6 +15,8 @@ import { CardPreviewModal } from "../components/CardPreviewModal";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LoadingSpinner } from "../components/LoadingSpinner";
+import { useCurrency } from "../hooks/useCurrency";
+import { formatCurrency } from "../utils/format";
 import { isPromoCard } from "../utils/promo";
 import { scryfallImageUrl, scryfallImageByName } from "../utils/scryfall";
 import type { WishlistItem } from "../types/wishlist";
@@ -236,6 +238,7 @@ function WishlistCard({
   isAcquired: boolean;
 }) {
   const { t } = useTranslation();
+  const { currency } = useCurrency();
   const [previewOpen, setPreviewOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -291,12 +294,12 @@ function WishlistCard({
         )}
         {item.current_price != null && (
           <p className="text-xs text-green-600 dark:text-green-400 mt-0.5 font-medium" data-testid="wishlist-current-price">
-            R$ {item.current_price.toFixed(2)}
+            {formatCurrency(item.current_price, currency)}
           </p>
         )}
         {item.max_price !== null && (
           <p className="text-xs text-indigo-500 dark:text-indigo-400 mt-0.5">
-            {t("wishlist.maxPrice")}: R$ {item.max_price.toFixed(2)}
+            {t("wishlist.maxPrice")}: {formatCurrency(item.max_price, currency)}
           </p>
         )}
       </div>

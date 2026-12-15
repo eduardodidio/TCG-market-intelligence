@@ -182,7 +182,8 @@ describe("AlertsPage", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("alert-current-price")).toBeDefined();
-      expect(screen.getByTestId("alert-current-price").textContent).toContain("18.50");
+      // formatCurrency uses pt-BR locale, so comma separator: "18,50"
+      expect(screen.getByTestId("alert-current-price").textContent).toContain("18,50");
     });
   });
 

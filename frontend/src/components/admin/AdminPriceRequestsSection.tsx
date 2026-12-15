@@ -6,6 +6,8 @@ import {
   triggerProcessPriceRequests,
 } from "../../api/admin";
 import type { PriceRequest } from "../../api/admin";
+import { useCurrency } from "../../hooks/useCurrency";
+import { formatCurrency } from "../../utils/format";
 
 const LIMIT = 50;
 
@@ -313,13 +315,14 @@ function PriceRequestsContent() {
 }
 
 function PriceRequestRow({ request }: { request: PriceRequest }) {
+  const { currency } = useCurrency();
   const requestedAt = new Date(request.requested_at).toLocaleString();
   const processedAt = request.processed_at
     ? new Date(request.processed_at).toLocaleString()
     : "--";
   const price =
     request.result_price !== null
-      ? `R$ ${request.result_price.toFixed(2)}`
+      ? formatCurrency(request.result_price, currency)
       : "--";
   const errorMsg = request.error_message
     ? request.error_message.length > 50

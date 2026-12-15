@@ -268,7 +268,14 @@ def create_app() -> FastAPI:
     )
 
     # CORS middleware
+    import structlog as _structlog
+
+    _cors_log = _structlog.get_logger()
     cors_origins = os.environ.get("TCG_CORS_ORIGINS", "http://localhost:5173").split(",")
+    if os.environ.get("TCG_ENV") == "production":
+        for _origin in cors_origins:
+            if not _origin.strip().startswith("https://"):
+                _cors_log.warning("cors_insecure_origin", origin=_origin.strip())
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in cors_origins],

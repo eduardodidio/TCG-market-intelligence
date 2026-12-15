@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CartesianGrid,
@@ -47,7 +47,7 @@ interface PortfolioDashboardProps {
   refreshKey?: number;
 }
 
-export function PortfolioDashboard({ refreshKey = 0 }: PortfolioDashboardProps = {}) {
+export const PortfolioDashboard = React.memo(function PortfolioDashboard({ refreshKey = 0 }: PortfolioDashboardProps = {}) {
   const { t } = useTranslation();
   const [visible, setVisible] = useState(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -68,6 +68,7 @@ export function PortfolioDashboard({ refreshKey = 0 }: PortfolioDashboardProps =
         if (summaryRes.data) setSummary(summaryRes.data);
         if (historyRes.data) setHistory(historyRes.data);
       })
+      .catch(() => { /* portfolio data is supplementary */ })
       .finally(() => setLoading(false));
   }, [visible, refreshKey]);
 
@@ -237,4 +238,4 @@ export function PortfolioDashboard({ refreshKey = 0 }: PortfolioDashboardProps =
       )}
     </div>
   );
-}
+});

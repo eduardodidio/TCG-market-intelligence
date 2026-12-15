@@ -7,6 +7,8 @@ import { DeckCreateModal } from "../components/DeckCreateModal";
 import { DeckImportModal } from "../components/DeckImportModal";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { useCurrency } from "../hooks/useCurrency";
+import { formatCurrency } from "../utils/format";
 import type { DeckSummary } from "../types/api";
 
 export function DeckList() {
@@ -19,6 +21,7 @@ export function DeckList() {
   const [showImport, setShowImport] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const navigate = useNavigate();
+  const { currency } = useCurrency();
 
   const loadDecks = useCallback(async () => {
     setLoading(true);
@@ -151,7 +154,7 @@ export function DeckList() {
               <div className="flex items-center gap-2 mt-2 text-sm" data-testid="deck-value-badge">
                 <span className="font-semibold text-white">
                   {deck.total_value !== null
-                    ? `R$ ${deck.total_value.toFixed(2)}`
+                    ? formatCurrency(deck.total_value, currency)
                     : t("metrics.notAvailable")}
                 </span>
                 {deck.value_change_pct !== null && (
