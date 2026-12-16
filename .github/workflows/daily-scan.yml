@@ -29,7 +29,10 @@ jobs:
           allow-prereleases: true
 
       - name: Install dependencies
-        run: pip install -e .
+        run: |
+          pip install -e .
+          pip install playwright
+          playwright install chromium --with-deps
 
       - name: Run Liga sweep
         env:
