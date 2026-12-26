@@ -1,0 +1,93 @@
+// Commander
+1 Dain of the Ancient Halls
+
+// Creatures
+1 Balin, Loremaster
+1 Bifur, Melodic Rider
+1 Bofur, Reliable Guardian
+1 Bruenor Battlehammer
+1 Depala, Pilot Exemplar
+1 Dori, Bearer of Friends
+1 Dwalin, Weaponmaster
+1 Dain Ironfoot
+1 Fairless Liberator
+1 Fili and Kili, Joyous
+1 Fili the Pathfinder
+1 Gimli, Counter of Kills
+1 Giott, King of the Dwarves
+1 Gloin the Mighty
+1 Gloin, Dwarf Emissary
+1 Iron Hills Blacksmith
+1 Kili the Resourceful
+1 Puresteel Paladin
+1 Reyav, Master Smith
+1 Stoneforge Mystic
+1 Thorin Oakenshield
+1 Thorin, King of Durin's Folk
+1 Thorin, Mountain-king
+1 Torbran, Thane of Red Fell
+
+// Equipment
+1 Blackblade Reforged
+1 Champion's Helm
+1 Colossus Hammer
+1 Commander's Plate
+1 Conqueror's Flail
+1 Dwarven Hammer
+1 Embercleave
+1 Helm of the Host
+1 Shadowspear
+1 Sigarda's Aid
+1 Skullclamp
+1 Sword of the Animist
+1 The One Ring
+
+// Enchantments
+1 Flowering of the White Tree
+1 Icon of Ancestry
+1 Moogles' Valor
+1 Shared Animosity
+
+// Spells
+1 Akroma's Will
+1 An Unexpected Party
+1 Chaos Warp
+1 Clever Concealment
+1 Dain's Company
+1 Dwarven Reinforcements
+1 Elspeth, Storm Slayer
+1 Enlightened Tutor
+1 Flawless Maneuver
+1 Gamble
+1 Generous Gift
+1 Hammers of Moradin
+1 Jeska's Will
+1 Loyal Tutor
+1 Path to Exile
+1 Swords to Plowshares
+1 Teferi's Protection
+
+// Artifacts
+1 Arcane Signet
+1 Sol Ring
+
+// Lands
+8 Mountain
+10 Plains
+1 Ancient Tomb
+1 Battlefield Forge
+1 Castle Embereth
+1 Cavern of Souls
+1 Clifftop Retreat
+1 Command Tower
+1 Exotic Orchard
+1 Furycalm Snarl
+1 Iron Hills
+1 Minas Tirith
+1 Mines of Moria
+1 Path of Ancestry
+1 Rogue's Passage
+1 Rugged Prairie
+1 Slayers' Stronghold
+1 Sunscorched Divide
+1 The Lonely Mountain
