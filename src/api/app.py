@@ -312,6 +312,7 @@ def create_app() -> FastAPI:
     from src.api.routers.db_sync import router as db_sync_router
     from src.api.routers.deck_suggestions import router as deck_suggestions_router
     from src.api.routers.decks import router as decks_router
+    from src.api.routers.duel import router as duel_router
     from src.api.routers.evaluations import router as evaluations_router
     from src.api.routers.exchange_rates import router as exchange_rates_router
     from src.api.routers.goldfish_interactive import router as goldfish_interactive_router
@@ -356,6 +357,7 @@ def create_app() -> FastAPI:
     app.include_router(news_router, prefix="/api/v1")
     app.include_router(meta_decks_router, prefix="/api/v1")
     app.include_router(price_history_router, prefix="/api/v1")
+    app.include_router(duel_router, prefix="/api/v1")
     app.include_router(goldfish_interactive_router, prefix="/api/v1")
 
     # Health check (outside /api/v1)

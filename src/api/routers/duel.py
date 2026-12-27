@@ -1,0 +1,925 @@
+"""Duel (arena) API endpoints — human vs AI games."""
+
+from __future__ import annotations
+
+import re
+import threading
+from typing import Any
+
+from fastapi import APIRouter, Depends
+
+from src.api.deps import get_db, require_auth_or_api_key
+from src.api.error_codes import ErrorCode, api_error
+from src.api.schemas.duel import (
+    AIvsAIRequest,
+    AIvsAIResponse,
+    CombatStateSchema,
+    DeclareAttackersRequest,
+    DuelPlayerSchema,
+    DuelStartRequest,
+    DuelStartResponse,
+    DuelStateSchema,
+    DuelTurnResult,
+    GameSummaryResponse,
+    GameSummarySchema,
+    KeyTurnSchema,
+    MatchupResultSchema,
+    PlayByPlayEntrySchema,
+    PlayerGameStatsSchema,
+    ReplayFrameResponse,
+    ReplayMetaResponse,
+    ReplaySummaryEntry,
+    TournamentRequest,
+    TournamentResponse,
+    TournamentStandingSchema,
+)
+from src.api.schemas.envelope import ApiResponse, success_response
+from src.api.schemas.goldfish_interactive import (
+    ActionRecordSchema,
+    AIDecisionSchema,
+    CardInstanceSchema,
+    GoldfishActionRequest,
+)
+from src.database.repository import Repository
+from src.decks.duel_engine import DuelState
+
+router = APIRouter(prefix="/duel", tags=["duel"])
+
+# ---------------------------------------------------------------------------
+# Duel session storage (parallel to goldfish_sessions)
+# ---------------------------------------------------------------------------
+
+_duel_sessions: dict[str, dict[str, Any]] = {}
+_duel_lock = threading.Lock()
+
+_CREATURE_RE = re.compile(r"\bCreature\b", re.IGNORECASE)
+
+# Replay session storage (T08)
+_replay_sessions: dict[str, Any] = {}  # sid -> ReplayRecorder
+
+# Game summary storage (T09)
+_summary_sessions: dict[str, Any] = {}  # sid -> GameSummary
+
+
+def _store_duel(duel: DuelState, player_names: list[str] | None = None) -> str:
+    """Store a duel session, keyed by game.session_id."""
+    sid = duel.game.session_id
+    with _duel_lock:
+        _duel_sessions[sid] = {
+            "duel": duel,
+            "player_names": player_names or ["Human", "AI"],
+        }
+    return sid
+
+
+def _get_duel(sid: str) -> DuelState | None:
+    with _duel_lock:
+        entry = _duel_sessions.get(sid)
+        return entry["duel"] if entry else None
+
+
+def _get_duel_entry(sid: str) -> dict[str, Any] | None:
+    with _duel_lock:
+        return _duel_sessions.get(sid)
+
+
+def _delete_duel(sid: str) -> bool:
+    with _duel_lock:
+        return _duel_sessions.pop(sid, None) is not None
+
+
+# ---------------------------------------------------------------------------
+# Serialization helpers
+# ---------------------------------------------------------------------------
+
+
+def _card_to_schema(card) -> CardInstanceSchema:
+    return CardInstanceSchema(
+        instance_id=card.instance_id,
+        name=card.name,
+        mana_cost=card.mana_cost,
+        type_line=card.type_line,
+        power=card.power,
+        toughness=card.toughness,
+        image_uri=card.image_uri,
+        cmc=card.cmc,
+        is_land=card.is_land,
+        is_commander=card.is_commander,
+        tapped=card.tapped,
+        face_down=card.face_down,
+        counters=card.counters,
+        attached_to=card.attached_to,
+    )
+
+
+def _duel_state_schema(duel: DuelState, sid: str) -> DuelStateSchema:
+    """Build DuelStateSchema — player 0 gets full hand, player 1 hand hidden."""
+    game = duel.game
+    players: list[DuelPlayerSchema] = []
+
+    for idx, player in enumerate(game.players):
+        if idx == 0:
+            # Human — full view
+            hand = [_card_to_schema(c) for c in player.hand]
+            hand_count = len(player.hand)
+        else:
+            # Opponent — hand hidden
+            hand = None
+            hand_count = len(player.hand)
+
+        players.append(
+            DuelPlayerSchema(
+                life=player.life,
+                poison=player.poison,
+                hand_count=hand_count,
+                hand=hand,
+                battlefield=[_card_to_schema(c) for c in player.battlefield],
+                graveyard=[_card_to_schema(c) for c in player.graveyard],
+                command_zone=[_card_to_schema(c) for c in player.command_zone],
+                library_count=len(player.library),
+            )
+        )
+
+    combat_schema = None
+    if duel.combat is not None:
+        combat_schema = CombatStateSchema(
+            attackers=duel.combat.attackers,
+            blockers=duel.combat.blockers,
+            damage_dealt=duel.combat.damage_dealt,
+        )
+
+    # Last 20 action log entries
+    log_entries = game.action_log[-20:]
+    action_log = [
+        ActionRecordSchema(
+            action_type=a.action_type,
+            player=a.player,
+            card_name=a.card_name,
+            card_id=a.card_id,
+            source_zone=a.source_zone,
+            target_zone=a.target_zone,
+            details=a.details,
+            turn=a.turn,
+            phase=a.phase,
+        )
+        for a in log_entries
+    ]
+
+    return DuelStateSchema(
+        session_id=sid,
+        turn=game.turn,
+        active_player=game.active_player,
+        phase=game.phase.value,
+        game_over=duel.game_over,
+        winner=duel.winner,
+        players=players,
+        combat=combat_schema,
+        action_log=action_log,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+
+@router.post("/start", response_model=ApiResponse[DuelStartResponse])
+def start_duel(
+    req: DuelStartRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Start a new duel session (human vs AI)."""
+    from src.decks.duel_engine import initialize_duel
+    from src.decks.parser import parse_deck_text
+
+    # Load deck A (human) from DB
+    deck_a_row = repo.get_deck(req.deck_id_a)
+    if not deck_a_row:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Deck A not found")
+
+    cards_a = _load_deck_cards(repo, req.deck_id_a)
+    if not cards_a:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Deck A is empty")
+
+    commander_a = _detect_commander(cards_a)
+    player_a_name = deck_a_row.name or "Human"
+
+    # Load deck B (AI) from DB or text
+    player_b_name = "AI"
+    commander_b: str | None = None
+
+    if req.deck_id_b is not None:
+        deck_b_row = repo.get_deck(req.deck_id_b)
+        if not deck_b_row:
+            raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Deck B not found")
+        cards_b = _load_deck_cards(repo, req.deck_id_b)
+        if not cards_b:
+            raise api_error(400, ErrorCode.VALIDATION_ERROR, "Deck B is empty")
+        commander_b = _detect_commander(cards_b)
+        player_b_name = deck_b_row.name or "AI"
+    elif req.deck_text_b:
+        parsed = parse_deck_text(req.deck_text_b)
+        cards_b = _enrich_cards(repo, parsed)
+        if not cards_b:
+            raise api_error(400, ErrorCode.VALIDATION_ERROR, "Deck B text is empty")
+        commander_b = _detect_commander(cards_b)
+    else:
+        raise api_error(
+            400, ErrorCode.VALIDATION_ERROR, "Provide deck_id_b or deck_text_b for AI deck"
+        )
+
+    duel = initialize_duel(cards_a, cards_b, commander_a, commander_b)
+    player_names = [player_a_name, player_b_name]
+    sid = _store_duel(duel, player_names)
+
+    # Start replay recording (T08)
+    from src.decks.replay import ReplayRecorder
+
+    _replay_sessions[sid] = ReplayRecorder(duel.game, player_names)
+
+    return success_response(
+        DuelStartResponse(
+            session_id=sid,
+            state=_duel_state_schema(duel, sid),
+            player_names=player_names,
+        )
+    )
+
+
+@router.post("/{sid}/action", response_model=ApiResponse[DuelStateSchema])
+def duel_action(
+    sid: str,
+    req: GoldfishActionRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Execute a human player action (play_land, cast, tap, move)."""
+    from src.decks import game_actions
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    if duel.game.active_player != 0:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Not your turn (AI is active)")
+
+    game = duel.game
+    action = req.action
+    success = True
+
+    if action == "play_land":
+        if not req.card_id:
+            raise api_error(400, ErrorCode.VALIDATION_ERROR, "card_id required")
+        success = game_actions.play_land(game, req.card_id, player_idx=0)
+    elif action == "cast":
+        if not req.card_id:
+            raise api_error(400, ErrorCode.VALIDATION_ERROR, "card_id required")
+        from_zone = req.target_zone if req.target_zone in ("hand", "command_zone") else "hand"
+        success = game_actions.cast_spell(game, req.card_id, player_idx=0, from_zone=from_zone)
+    elif action == "tap":
+        if not req.card_id:
+            raise api_error(400, ErrorCode.VALIDATION_ERROR, "card_id required")
+        success = game_actions.tap_card(game, req.card_id, player_idx=0)
+    elif action == "move":
+        if not req.card_id or not req.target_zone:
+            raise api_error(400, ErrorCode.VALIDATION_ERROR, "card_id and target_zone required")
+        success = game_actions.move_card(game, req.card_id, req.target_zone, player_idx=0)
+    else:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, f"Unknown duel action: {action}")
+
+    if not success:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Action failed")
+
+    # Record replay frame (T08)
+    recorder = _replay_sessions.get(sid)
+    if recorder and game.action_log:
+        recorder.record_action(game, game.action_log[-1])
+
+    return success_response(_duel_state_schema(duel, sid))
+
+
+@router.post("/{sid}/declare-attackers", response_model=ApiResponse[DuelStateSchema])
+def declare_attackers_endpoint(
+    sid: str,
+    req: DeclareAttackersRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Declare human attackers; AI auto-blocks if defending."""
+    from src.decks.ai_player import AIPlayer
+    from src.decks.duel_engine import declare_attackers, declare_blockers
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    if duel.game.active_player != 0:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Not your turn")
+
+    try:
+        declare_attackers(duel, req.attacker_ids)
+    except ValueError as exc:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, str(exc))
+
+    # AI auto-blocks if there are attackers
+    if req.attacker_ids:
+        ai = AIPlayer(difficulty="basic")
+        blocker_assignments = ai.plan_blocks(duel.game, player_idx=1, attacker_ids=req.attacker_ids)
+        if blocker_assignments:
+            try:
+                declare_blockers(duel, blocker_assignments)
+            except ValueError:
+                pass  # AI gave invalid blocks — skip
+
+    return success_response(_duel_state_schema(duel, sid))
+
+
+@router.post("/{sid}/resolve-combat", response_model=ApiResponse[DuelStateSchema])
+def resolve_combat_endpoint(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Resolve combat damage."""
+    from src.decks.duel_engine import resolve_combat
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    if duel.combat is None:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "No combat to resolve")
+
+    try:
+        resolve_combat(duel)
+    except ValueError as exc:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, str(exc))
+
+    return success_response(_duel_state_schema(duel, sid))
+
+
+@router.post("/{sid}/end-turn", response_model=ApiResponse[DuelTurnResult])
+def end_turn_endpoint(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """End human turn, run full AI turn, return to human."""
+    from src.decks.ai_player import AIPlayer
+    from src.decks.duel_engine import (
+        advance_turn,
+        check_win_condition,
+        declare_attackers,
+        resolve_combat,
+    )
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    if duel.game.active_player != 0:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Not your turn")
+
+    # --- Advance to AI turn ---
+    advance_turn(duel)  # active_player becomes 1
+
+    ai = AIPlayer(difficulty="basic")
+    ai_decisions_raw = ai.execute_duel_turn(duel.game, player_idx=1)
+
+    # Convert AI decisions to schema
+    ai_decisions = [
+        AIDecisionSchema(
+            action=d.action,
+            card_id=d.card_id,
+            card_name=d.card_name,
+            target_zone=d.target_zone,
+            reasoning=d.reasoning,
+            priority=d.priority,
+        )
+        for d in ai_decisions_raw
+    ]
+
+    combat_results: list[str] = []
+
+    if not duel.game_over:
+        # AI declares attackers (extract attack decisions)
+        attack_ids = [d.card_id for d in ai_decisions_raw if d.action == "attack" and d.card_id]
+
+        if attack_ids:
+            try:
+                declare_attackers(duel, attack_ids)
+
+                # In v1, human doesn't block — just take the damage
+                # (no blocking UI yet — auto-resolve with no blockers)
+                resolve_combat(duel)
+
+                # Collect combat log entries for this turn
+                for record in duel.game.action_log[-20:]:
+                    if record.action_type == "combat_damage" and record.turn == duel.game.turn:
+                        combat_results.append(record.details)
+            except ValueError:
+                pass  # Invalid attackers — skip combat
+
+    # Record AI turn as a single replay frame (T08)
+    recorder = _replay_sessions.get(sid)
+    if recorder and duel.game.action_log:
+        # Record one frame for the entire AI turn with the last action as reference
+        from src.decks.game_state import ActionRecord
+
+        ai_summary = ActionRecord(
+            action_type="ai_turn",
+            player=1,
+            turn=duel.game.turn,
+            phase=duel.game.phase.value,
+            details=f"AI played {len(ai_decisions_raw)} actions, "
+            f"{len(combat_results)} combat results",
+        )
+        # Use the first AI decision as the reasoning reference
+        first_decision = ai_decisions_raw[0] if ai_decisions_raw else None
+        recorder.record_action(duel.game, ai_summary, first_decision)
+
+    # Check win condition after AI turn
+    check_win_condition(duel)
+
+    if not duel.game_over:
+        # Advance back to human turn
+        advance_turn(duel)  # active_player becomes 0
+
+    return success_response(
+        DuelTurnResult(
+            ai_decisions=ai_decisions,
+            combat_results=combat_results,
+            state=_duel_state_schema(duel, sid),
+        )
+    )
+
+
+@router.get("/{sid}/state", response_model=ApiResponse[DuelStateSchema])
+def get_duel_state(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Get current duel state (opponent hand hidden)."""
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+
+    return success_response(_duel_state_schema(duel, sid))
+
+
+@router.post("/{sid}/concede", response_model=ApiResponse[DuelStateSchema])
+def concede_duel(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Concede the game — opponent wins."""
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    duel.game_over = True
+    duel.winner = 1  # AI wins
+    duel.game.game_over = True
+    duel.game.winner = 1
+
+    from src.decks.game_actions import _log
+
+    _log(duel.game, "concede", player=0, details="Player 0 concedes — Player 1 wins!")
+
+    return success_response(_duel_state_schema(duel, sid))
+
+
+# ---------------------------------------------------------------------------
+# AI vs AI endpoint (T06)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/ai-vs-ai", response_model=ApiResponse[AIvsAIResponse])
+def ai_vs_ai(
+    req: AIvsAIRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Run a complete AI vs AI duel and return play-by-play results."""
+    from src.decks.arena import generate_play_by_play, generate_summary, run_ai_duel
+
+    # Load deck A
+    deck_a_row = repo.get_deck(req.deck_id_a)
+    if not deck_a_row:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Deck A not found")
+    cards_a = _load_deck_cards(repo, req.deck_id_a)
+    if not cards_a:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Deck A is empty")
+    commander_a = _detect_commander(cards_a)
+    name_a = deck_a_row.name or "Deck A"
+
+    # Load deck B
+    deck_b_row = repo.get_deck(req.deck_id_b)
+    if not deck_b_row:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Deck B not found")
+    cards_b = _load_deck_cards(repo, req.deck_id_b)
+    if not cards_b:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Deck B is empty")
+    commander_b = _detect_commander(cards_b)
+    name_b = deck_b_row.name or "Deck B"
+
+    # Run the duel
+    result = run_ai_duel(
+        deck_a=cards_a,
+        deck_b=cards_b,
+        commander_a=commander_a,
+        commander_b=commander_b,
+        max_turns=req.max_turns,
+        difficulty=req.difficulty,
+    )
+
+    # Generate play-by-play
+    deck_names = [name_a, name_b]
+    play_by_play = generate_play_by_play(result.turn_plans, deck_names)
+
+    # Convert to schema
+    pbp_schemas = [
+        PlayByPlayEntrySchema(
+            turn=entry.turn,
+            player=entry.player,
+            player_name=entry.player_name,
+            phase=entry.phase,
+            description=entry.description,
+            decisions=[
+                AIDecisionSchema(
+                    action=d.action,
+                    card_id=d.card_id,
+                    card_name=d.card_name,
+                    target_zone=d.target_zone,
+                    reasoning=d.reasoning,
+                    priority=d.priority,
+                )
+                for d in entry.decisions
+            ],
+        )
+        for entry in play_by_play
+    ]
+
+    # Generate and store game summary (T09)
+    summary = generate_summary(result, deck_names)
+    # Use a synthetic session ID from the result hash for retrieval
+    import hashlib
+    import time
+
+    summary_sid = hashlib.md5(
+        f"{name_a}:{name_b}:{result.turns}:{time.monotonic()}".encode()
+    ).hexdigest()[:12]
+    _summary_sessions[summary_sid] = summary
+
+    winner_name = name_a if result.winner == 0 else name_b
+
+    return success_response(
+        AIvsAIResponse(
+            winner=result.winner,
+            winner_deck=winner_name,
+            turns=result.turns,
+            kill_method=result.kill_method,
+            final_life=result.final_life,
+            play_by_play=pbp_schemas,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tournament endpoint (T07)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/tournament", response_model=ApiResponse[TournamentResponse])
+def run_tournament_endpoint(
+    req: TournamentRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Run a round-robin tournament between 2-4 decks."""
+    from src.decks.tournament import run_tournament
+
+    # Load all decks
+    deck_dicts: list[dict] = []
+    for deck_id in req.deck_ids:
+        deck_row = repo.get_deck(deck_id)
+        if not deck_row:
+            raise api_error(
+                404,
+                ErrorCode.RESOURCE_NOT_FOUND,
+                f"Deck {deck_id} not found",
+            )
+        cards = _load_deck_cards(repo, deck_id)
+        if not cards:
+            raise api_error(
+                400,
+                ErrorCode.VALIDATION_ERROR,
+                f"Deck {deck_id} is empty",
+            )
+        commander = _detect_commander(cards)
+        deck_dicts.append(
+            {
+                "cards": cards,
+                "commander_name": commander,
+                "deck_name": deck_row.name or f"Deck {deck_id}",
+            }
+        )
+
+    result = run_tournament(
+        decks=deck_dicts,
+        games_per_matchup=req.games_per_matchup,
+        max_turns=req.max_turns,
+    )
+
+    return success_response(
+        TournamentResponse(
+            deck_names=result.deck_names,
+            matchups=[
+                MatchupResultSchema(
+                    deck_a_idx=m.deck_a_idx,
+                    deck_b_idx=m.deck_b_idx,
+                    wins_a=m.wins_a,
+                    wins_b=m.wins_b,
+                    games_played=m.games_played,
+                    avg_turns=m.avg_turns,
+                )
+                for m in result.matchups
+            ],
+            standings=[
+                TournamentStandingSchema(
+                    deck_idx=s.deck_idx,
+                    deck_name=s.deck_name,
+                    wins=s.wins,
+                    losses=s.losses,
+                    win_rate=s.win_rate,
+                    avg_kill_turn=s.avg_kill_turn,
+                )
+                for s in result.standings
+            ],
+            total_games=result.total_games,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# Replay endpoints (T08)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/{sid}/replay", response_model=ApiResponse[ReplayMetaResponse])
+def get_replay_meta(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Replay metadata — total frames, turns, deck names, winner."""
+    from src.decks.replay import ReplayRecorder
+
+    recorder: ReplayRecorder | None = _replay_sessions.get(sid)
+    if recorder is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Replay not found for this session")
+
+    duel = _get_duel(sid)
+    winner = duel.winner if duel else None
+
+    data = recorder.to_replay_data(winner=winner)
+    return success_response(
+        ReplayMetaResponse(
+            session_id=data.session_id,
+            total_frames=data.total_frames,
+            total_turns=data.total_turns,
+            deck_names=data.deck_names,
+            winner=data.winner,
+        )
+    )
+
+
+@router.get("/{sid}/replay/summary", response_model=ApiResponse[list[ReplaySummaryEntry]])
+def get_replay_summary(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Turn-by-turn summary (actions only, no full state)."""
+    from src.decks.replay import ReplayRecorder
+
+    recorder: ReplayRecorder | None = _replay_sessions.get(sid)
+    if recorder is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Replay not found for this session")
+
+    entries = []
+    for frame in recorder.frames:
+        action = frame.action
+        entries.append(
+            ReplaySummaryEntry(
+                frame_id=frame.frame_id,
+                turn=frame.turn,
+                phase=frame.phase,
+                action_type=action.get("action_type") if action else None,
+                card_name=action.get("card_name") if action else None,
+                description=action.get("details") if action else None,
+            )
+        )
+    return success_response(entries)
+
+
+@router.get("/{sid}/replay/{frame_id}", response_model=ApiResponse[ReplayFrameResponse])
+def get_replay_frame(
+    sid: str,
+    frame_id: int,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Single replay frame — decompressed state + action + AI reasoning."""
+    from src.decks.replay import ReplayRecorder
+
+    recorder: ReplayRecorder | None = _replay_sessions.get(sid)
+    if recorder is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Replay not found for this session")
+
+    frame = recorder.get_frame(frame_id)
+    if frame is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, f"Frame {frame_id} not found")
+
+    state_dict = recorder.restore_frame(frame_id)
+
+    return success_response(
+        ReplayFrameResponse(
+            frame_id=frame.frame_id,
+            turn=frame.turn,
+            phase=frame.phase,
+            active_player=frame.active_player,
+            action=frame.action,
+            ai_decision=frame.ai_decision,
+            state=state_dict,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# Game summary endpoint (T09)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/{sid}/summary", response_model=ApiResponse[GameSummaryResponse])
+def get_game_summary(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Get post-game summary with stats, key turns, and tempo analysis."""
+    from src.decks.arena import GameSummary
+
+    # Check pre-computed summary first (ai-vs-ai stores them)
+    summary: GameSummary | None = _summary_sessions.get(sid)
+
+    if summary is None:
+        # Try to generate from duel session
+        entry = _get_duel_entry(sid)
+        if entry is None:
+            raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Session not found")
+
+        duel: DuelState = entry["duel"]
+        if not duel.game_over:
+            raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is not over yet")
+
+        from src.decks.arena import DuelResult, generate_summary
+
+        player_names = entry.get("player_names", ["Player 0", "Player 1"])
+        action_log = [rec.to_dict() for rec in duel.game.action_log]
+
+        # Build a DuelResult from the duel state
+        winner = duel.winner if duel.winner is not None else 0
+        loser = 1 - winner
+        loser_state = duel.game.players[loser]
+        if loser_state.life <= 0:
+            for _cmd_key, dmg in loser_state.commander_damage.items():
+                if dmg >= 21:
+                    kill_method = "commander_damage"
+                    break
+            else:
+                kill_method = "combat_damage"
+        elif not loser_state.library and not loser_state.hand:
+            kill_method = "decked"
+        else:
+            kill_method = "combat_damage"
+
+        duel_result = DuelResult(
+            winner=winner,
+            turns=duel.game.turn,
+            final_life=[p.life for p in duel.game.players],
+            kill_method=kill_method,
+            action_log=action_log,
+            turn_plans=[],  # turn plans not tracked for interactive duels
+        )
+
+        summary = generate_summary(duel_result, player_names)
+        _summary_sessions[sid] = summary
+
+    # Serialize
+    schema = GameSummarySchema(
+        winner=summary.winner,
+        winner_deck=summary.winner_deck,
+        total_turns=summary.total_turns,
+        kill_method=summary.kill_method,
+        player_stats=[
+            PlayerGameStatsSchema(
+                deck_name=ps.deck_name,
+                total_spells_cast=ps.total_spells_cast,
+                total_lands_played=ps.total_lands_played,
+                total_damage_dealt=ps.total_damage_dealt,
+                total_damage_taken=ps.total_damage_taken,
+                creatures_played=ps.creatures_played,
+                creatures_lost=ps.creatures_lost,
+                removal_used=ps.removal_used,
+                ramp_played=ps.ramp_played,
+                commander_casts=ps.commander_casts,
+                mana_efficiency=ps.mana_efficiency,
+            )
+            for ps in summary.player_stats
+        ],
+        key_turns=[
+            KeyTurnSchema(
+                turn=kt.turn,
+                player=kt.player,
+                description=kt.description,
+                impact=kt.impact,
+                board_shift=kt.board_shift,
+            )
+            for kt in summary.key_turns
+        ],
+        tempo_advantage=summary.tempo_advantage,
+    )
+
+    return success_response(GameSummaryResponse(summary=schema))
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _load_deck_cards(repo: Repository, deck_id: int) -> list[dict]:
+    """Load deck cards from DB and enrich with card data."""
+    deck_cards = repo.get_deck_cards(deck_id)
+    cards: list[dict] = []
+    for dc in deck_cards:
+        card_row = repo.get_card_by_id(dc.card_id) if dc.card_id else None
+        entry: dict[str, Any] = {
+            "name_en": dc.name_en,
+            "quantity": dc.quantity,
+            "set_code": dc.set_code,
+            "collector_number": dc.collector_number,
+        }
+        if card_row:
+            entry["type_line"] = getattr(card_row, "type_line", None)
+            entry["mana_cost"] = getattr(card_row, "mana_cost", None)
+            entry["image_uri"] = getattr(card_row, "image_uri", None)
+            entry["power"] = getattr(card_row, "power", None)
+            entry["toughness"] = getattr(card_row, "toughness", None)
+        cards.append(entry)
+    return cards
+
+
+def _enrich_cards(repo: Repository, cards: list[dict]) -> list[dict]:
+    """Enrich parsed card dicts with DB data."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from src.database.models import CardRow
+
+    enriched = []
+    with Session(repo.engine) as session:
+        for card in cards:
+            name = card.get("name_en", "")
+            entry = dict(card)
+            if name:
+                stmt = select(CardRow).where(CardRow.name_en == name).limit(1)
+                db_card = session.execute(stmt).scalar_one_or_none()
+                if db_card:
+                    entry["type_line"] = entry.get("type_line") or db_card.type_line
+                    entry["mana_cost"] = entry.get("mana_cost") or db_card.mana_cost
+                    entry["image_uri"] = entry.get("image_uri") or db_card.image_uri
+                    entry["power"] = entry.get("power") or getattr(db_card, "power", None)
+                    entry["toughness"] = entry.get("toughness") or getattr(
+                        db_card, "toughness", None
+                    )
+            enriched.append(entry)
+    return enriched
+
+
+def _detect_commander(cards: list[dict]) -> str | None:
+    """Auto-detect commander from card data (first legendary creature)."""
+    for card in cards:
+        tl = card.get("type_line") or ""
+        if "Legendary" in tl and ("Creature" in tl or "Planeswalker" in tl):
+            return card.get("name_en")
+    return None

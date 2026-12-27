@@ -110,7 +110,10 @@ const NotFoundPage = lazy(() =>
   import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
 );
 const GoldFishPage = lazy(() => import("./pages/GoldFishPage"));
+const DuelPage = lazy(() => import("./pages/DuelPage"));
 const SimStatsPage = lazy(() => import("./pages/SimStatsPage"));
+const ReplayPage = lazy(() => import("./pages/ReplayPage"));
+const ArenaPage = lazy(() => import("./pages/ArenaPage"));
 
 /**
  * Syncs user's preferred_language from their profile to the LanguageContext
@@ -351,12 +354,42 @@ export default function App() {
                 }
               />
               <Route
+                path="/duel"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <DuelPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/replay/:sessionId"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <ReplayPage />
+                  </Suspense>
+                }
+              />
+              <Route
                 path="/decks/:deckId/sim-stats"
                 element={
                   <Suspense
                     fallback={<LoadingSpinner message="Loading page..." />}
                   >
                     <SimStatsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/arena"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <ArenaPage />
                   </Suspense>
                 }
               />

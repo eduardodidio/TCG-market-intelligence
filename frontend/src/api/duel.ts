@@ -1,0 +1,266 @@
+import { useCallback, useState } from "react";
+import { apiGet, apiPost } from "./client";
+import type { CardInstance, ActionRecord, AIDecision } from "./goldfishLive";
+
+// Re-export types used by duel components
+export type { CardInstance, ActionRecord, AIDecision };
+
+export interface DuelPlayerState {
+  life: number;
+  poison: number;
+  hand_count: number;
+  hand: CardInstance[] | null; // null for opponent (hidden)
+  battlefield: CardInstance[];
+  graveyard: CardInstance[];
+  command_zone: CardInstance[];
+  library_count: number;
+}
+
+export interface CombatState {
+  attackers: string[];
+  blockers: Record<string, string[]>;
+  damage_dealt: boolean;
+}
+
+export interface DuelState {
+  session_id: string;
+  turn: number;
+  active_player: number;
+  phase: string;
+  game_over: boolean;
+  winner: number | null;
+  players: DuelPlayerState[];
+  combat: CombatState | null;
+  action_log: ActionRecord[];
+}
+
+interface DuelStartResponse {
+  session_id: string;
+  state: DuelState;
+  player_names: string[];
+}
+
+export interface DuelTurnResult {
+  ai_decisions: AIDecision[];
+  combat_results: string[];
+  state: DuelState;
+}
+
+// --- Replay types ---
+
+export interface ReplayMeta {
+  session_id: string;
+  total_frames: number;
+  total_turns: number;
+  deck_names: string[];
+  winner: number | null;
+}
+
+export interface ReplayFrame {
+  frame_id: number;
+  turn: number;
+  phase: string;
+  active_player: number;
+  action: Record<string, unknown> | null;
+  ai_decision: Record<string, unknown> | null;
+  state: DuelState;
+}
+
+export interface ReplaySummaryEntry {
+  frame_id: number;
+  turn: number;
+  phase: string;
+  action_type: string;
+  card_name: string | null;
+  description: string;
+}
+
+const BASE = "/api/v1/duel";
+
+// --- Replay API functions (stateless, no hook needed) ---
+
+export async function getReplay(sessionId: string): Promise<ReplayMeta | null> {
+  const res = await apiGet<ReplayMeta>(`${BASE}/${sessionId}/replay`);
+  return res.data ?? null;
+}
+
+export async function getReplayFrame(sessionId: string, frameId: number): Promise<ReplayFrame | null> {
+  const res = await apiGet<ReplayFrame>(`${BASE}/${sessionId}/replay/${frameId}`);
+  return res.data ?? null;
+}
+
+export async function getReplaySummary(sessionId: string): Promise<ReplaySummaryEntry[] | null> {
+  const res = await apiGet<ReplaySummaryEntry[]>(`${BASE}/${sessionId}/replay/summary`);
+  return res.data ?? null;
+}
+
+export function useDuel() {
+  const [state, setState] = useState<DuelState | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [playerNames, setPlayerNames] = useState<string[]>(["Human", "AI"]);
+
+  const startDuel = useCallback(
+    async (deckIdA: number, deckIdB: number, difficulty?: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await apiPost<DuelStartResponse>(`${BASE}/start`, {
+          deck_id_a: deckIdA,
+          deck_id_b: deckIdB,
+          ai_difficulty: difficulty || "basic",
+        });
+        if (res.errors.length > 0) {
+          setError(res.errors.map((e) => e.message).join("; "));
+          return null;
+        }
+        if (res.data) {
+          setState(res.data.state);
+          setPlayerNames(res.data.player_names);
+          return res.data.session_id;
+        }
+        return null;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : "Failed to start duel");
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  const doAction = useCallback(
+    async (
+      sessionId: string,
+      action: string,
+      cardId?: string,
+      targetZone?: string,
+    ) => {
+      try {
+        const res = await apiPost<DuelState>(`${BASE}/${sessionId}/action`, {
+          action,
+          card_id: cardId,
+          target_zone: targetZone,
+        });
+        if (res.errors.length > 0) {
+          setError(res.errors.map((e) => e.message).join("; "));
+          return false;
+        }
+        if (res.data) setState(res.data);
+        return true;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : "Action failed");
+        return false;
+      }
+    },
+    [],
+  );
+
+  const declareAttackers = useCallback(
+    async (sessionId: string, attackerIds: string[]) => {
+      try {
+        const res = await apiPost<DuelState>(
+          `${BASE}/${sessionId}/declare-attackers`,
+          { attacker_ids: attackerIds },
+        );
+        if (res.errors.length > 0) {
+          setError(res.errors.map((e) => e.message).join("; "));
+          return false;
+        }
+        if (res.data) setState(res.data);
+        return true;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : "Declare attackers failed");
+        return false;
+      }
+    },
+    [],
+  );
+
+  const resolveCombat = useCallback(async (sessionId: string) => {
+    try {
+      const res = await apiPost<DuelState>(
+        `${BASE}/${sessionId}/resolve-combat`,
+        {},
+      );
+      if (res.errors.length > 0) {
+        setError(res.errors.map((e) => e.message).join("; "));
+        return false;
+      }
+      if (res.data) setState(res.data);
+      return true;
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Resolve combat failed");
+      return false;
+    }
+  }, []);
+
+  const endTurn = useCallback(
+    async (
+      sessionId: string,
+    ): Promise<DuelTurnResult | null> => {
+      try {
+        const res = await apiPost<DuelTurnResult>(
+          `${BASE}/${sessionId}/end-turn`,
+          {},
+        );
+        if (res.errors.length > 0) {
+          setError(res.errors.map((e) => e.message).join("; "));
+          return null;
+        }
+        if (res.data) {
+          setState(res.data.state);
+          return res.data;
+        }
+        return null;
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : "End turn failed");
+        return null;
+      }
+    },
+    [],
+  );
+
+  const concede = useCallback(async (sessionId: string) => {
+    try {
+      const res = await apiPost<DuelState>(
+        `${BASE}/${sessionId}/concede`,
+        {},
+      );
+      if (res.errors.length > 0) {
+        setError(res.errors.map((e) => e.message).join("; "));
+        return false;
+      }
+      if (res.data) setState(res.data);
+      return true;
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Concede failed");
+      return false;
+    }
+  }, []);
+
+  const getState = useCallback(async (sessionId: string) => {
+    try {
+      const res = await apiGet<DuelState>(`${BASE}/${sessionId}/state`);
+      if (res.data) setState(res.data);
+      return res.data;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  return {
+    state,
+    loading,
+    error,
+    playerNames,
+    startDuel,
+    doAction,
+    declareAttackers,
+    resolveCombat,
+    endTurn,
+    concede,
+    getState,
+  };
+}

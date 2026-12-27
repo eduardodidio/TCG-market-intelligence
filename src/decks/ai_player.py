@@ -519,6 +519,178 @@ class AIPlayer:
 
         return all_decisions
 
+    # -------------------------------------------------------------------
+    # Opponent-aware methods (duel mode)
+    # -------------------------------------------------------------------
+
+    def evaluate_board_threat(self, opponent: PlayerState) -> int:
+        """Sum of creature power on opponent's battlefield (potential damage)."""
+        return sum(_creature_power(c) for c in opponent.battlefield if _is_creature(c))
+
+    def plan_blocks(
+        self,
+        state: GameState,
+        player_idx: int,
+        attacker_ids: list[str],
+    ) -> dict[str, list[str]]:
+        """Decide how to block incoming attackers.
+
+        Returns mapping of attacker_id -> [blocker_id].
+        Each blocker is used at most once.
+        """
+        if not attacker_ids:
+            return {}
+
+        player = state.players[player_idx]
+        opponent_idx = 1 - player_idx
+        opponent = state.players[opponent_idx]
+
+        # Resolve attacker CardInstances from opponent's battlefield
+        attackers: list[CardInstance] = []
+        for aid in attacker_ids:
+            card = next((c for c in opponent.battlefield if c.instance_id == aid), None)
+            if card:
+                attackers.append(card)
+
+        # Available blockers: untapped creatures on our battlefield
+        available_blockers = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+
+        blocks: dict[str, list[str]] = {}
+        used_blockers: set[str] = set()
+
+        # Sort attackers by power descending — block the biggest threats first
+        attackers.sort(key=lambda c: _creature_power(c), reverse=True)
+
+        # Calculate if lethal damage is incoming (unblocked)
+        total_attack_power = sum(_creature_power(a) for a in attackers)
+        lethal_incoming = total_attack_power >= player.life
+
+        for attacker in attackers:
+            a_power = _creature_power(attacker)
+            a_toughness = _creature_toughness(attacker)
+
+            best_blocker: CardInstance | None = None
+            best_score = -1
+
+            for blocker in available_blockers:
+                if blocker.instance_id in used_blockers:
+                    continue
+
+                b_power = _creature_power(blocker)
+                b_toughness = _creature_toughness(blocker)
+
+                # Don't block with commander unless lethal damage incoming
+                if blocker.is_commander and not lethal_incoming:
+                    continue
+
+                score = 0
+
+                # Blocker survives: toughness > attacker power
+                if b_toughness > a_power:
+                    score += 10
+
+                # Blocker can kill attacker: power >= attacker toughness
+                if b_power >= a_toughness:
+                    score += 8
+
+                # Prevent significant damage (attacker power >= 4)
+                if a_power >= 4:
+                    score += 5
+
+                # Only block if at least one heuristic fires
+                if score == 0:
+                    continue
+
+                if score > best_score:
+                    best_score = score
+                    best_blocker = blocker
+
+            if best_blocker is not None:
+                blocks[attacker.instance_id] = [best_blocker.instance_id]
+                used_blockers.add(best_blocker.instance_id)
+
+        return blocks
+
+    def plan_duel_turn(
+        self,
+        state: GameState,
+        player_idx: int,
+    ) -> AITurnPlan:
+        """Plan a duel turn. For basic difficulty, delegates to plan_turn()."""
+        return self.plan_turn(state, player_idx)
+
+    def execute_duel_turn(
+        self,
+        state: GameState,
+        player_idx: int,
+    ) -> list[AIDecision]:
+        """Execute a duel turn: land + spells + attack declarations.
+
+        Unlike execute_goldfish_turn(), this does NOT call next_turn() —
+        the duel engine handles turn advancement. Returns decisions
+        including attack declarations (not executed — duel engine handles
+        combat).
+        """
+        from src.decks.game_actions import cast_spell, play_land
+
+        player = state.players[player_idx]
+        all_decisions: list[AIDecision] = []
+
+        # Plan the turn
+        plan = self.plan_duel_turn(state, player_idx)
+
+        # Execute land play
+        for decision in plan.decisions:
+            if decision.action == "play_land" and decision.card_id:
+                result = play_land(state, decision.card_id, player_idx)
+                if result:
+                    all_decisions.append(decision)
+
+        # Recalculate mana after land
+        mana = _available_mana(player)
+
+        # Execute spell casts
+        for decision in plan.decisions:
+            if decision.action == "cast" and decision.card_id:
+                from_zone = decision.target_zone or "hand"
+                result = cast_spell(state, decision.card_id, player_idx, from_zone)
+                if result:
+                    all_decisions.append(decision)
+                    mana -= _card_cmc(
+                        next(
+                            (c for c in player.battlefield if c.instance_id == decision.card_id),
+                            CardInstance(cmc=0),
+                        )
+                    )
+
+        # Also try commander from command zone
+        cmd_castable = [c for c in player.command_zone if c.cmc <= mana]
+        for cmd in cmd_castable:
+            already_planned = any(d.card_id == cmd.instance_id for d in plan.decisions)
+            if not already_planned and cmd.cmc <= mana:
+                result = cast_spell(state, cmd.instance_id, player_idx, "command_zone")
+                if result:
+                    all_decisions.append(
+                        AIDecision(
+                            action="cast",
+                            card_id=cmd.instance_id,
+                            card_name=cmd.name,
+                            target_zone="command_zone",
+                            reasoning=(
+                                f"Cast commander {cmd.name} (CMC {cmd.cmc})" " from command zone"
+                            ),
+                            priority=90,
+                        )
+                    )
+                    mana -= cmd.cmc
+
+        # Declare attacks (decisions only — duel engine executes combat)
+        for decision in plan.decisions:
+            if decision.action == "attack":
+                all_decisions.append(decision)
+
+        return all_decisions
+
     def run_goldfish(
         self,
         state: GameState,

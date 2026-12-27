@@ -1,0 +1,465 @@
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { useDuel } from "../api/duel";
+import type { AIDecision, CardInstance } from "../api/duel";
+import CardToken from "../components/goldfish/CardToken";
+import PlaymatZone from "../components/goldfish/PlaymatZone";
+import DeckSelector from "../components/goldfish/DeckSelector";
+import ActionLog from "../components/goldfish/ActionLog";
+import OpponentBoard from "../components/goldfish/OpponentBoard";
+import CombatZone from "../components/goldfish/CombatZone";
+import DuelControls from "../components/goldfish/DuelControls";
+import DuelAuditPanel from "../components/goldfish/DuelAuditPanel";
+
+interface AuditEntry {
+  turn: number;
+  decisions: AIDecision[];
+  combatResults: string[];
+}
+
+type DeckSelectorStep = "pick-yours" | "pick-opponent" | null;
+
+export default function DuelPage() {
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const {
+    state,
+    loading,
+    error,
+    playerNames,
+    startDuel,
+    doAction,
+    declareAttackers,
+    resolveCombat,
+    endTurn,
+    concede,
+  } = useDuel();
+
+  const [sessionId, setSessionId] = useState<string | null>(
+    state?.session_id ?? null,
+  );
+  const [selectorStep, setSelectorStep] = useState<DeckSelectorStep>(
+    state ? null : "pick-yours",
+  );
+  const [yourDeckId, setYourDeckId] = useState<number | null>(null);
+  const [showLog, setShowLog] = useState(true);
+  const [showAudit, setShowAudit] = useState(false);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [aiRunning, setAiRunning] = useState(false);
+
+  const player = state?.players[0];
+  const opponent = state?.players[1];
+  const isYourTurn = state ? state.active_player === 0 : false;
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    if (!sessionId) return;
+    const handler = (e: KeyboardEvent) => {
+      if (
+        (e.target as HTMLElement).tagName === "INPUT" ||
+        (e.target as HTMLElement).tagName === "TEXTAREA"
+      )
+        return;
+
+      switch (e.key.toLowerCase()) {
+        case "e":
+          if (isYourTurn && !state?.game_over) handleEndTurn();
+          break;
+        case "a":
+          if (isYourTurn && !state?.game_over) handleAttackAll();
+          break;
+        case "c":
+          if (!state?.game_over) handleConcede();
+          break;
+        case "l":
+          setShowLog((v) => !v);
+          break;
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, isYourTurn, state?.game_over]);
+
+  // Step 1: Pick your deck
+  const handleSelectYourDeck = useCallback(
+    (_deckId: number, _name: string) => {
+      setYourDeckId(_deckId);
+      setSelectorStep("pick-opponent");
+    },
+    [],
+  );
+
+  // Step 2: Pick opponent deck and start
+  const handleSelectOpponentDeck = useCallback(
+    async (deckId: number, _name: string) => {
+      if (yourDeckId === null) return;
+      const sid = await startDuel(yourDeckId, deckId);
+      if (sid) {
+        setSessionId(sid);
+        setSelectorStep(null);
+      }
+    },
+    [yourDeckId, startDuel],
+  );
+
+  const handleCardClick = useCallback(
+    (card: CardInstance, zone: string) => {
+      if (!sessionId || !isYourTurn || state?.game_over) return;
+      if (zone === "hand") {
+        if (card.is_land) {
+          doAction(sessionId, "play_land", card.instance_id);
+        } else {
+          doAction(sessionId, "cast", card.instance_id);
+        }
+      } else if (zone === "battlefield") {
+        doAction(sessionId, "tap", card.instance_id);
+      } else if (zone === "command_zone") {
+        doAction(sessionId, "cast", card.instance_id, "command_zone");
+      }
+    },
+    [sessionId, doAction, isYourTurn, state?.game_over],
+  );
+
+  const handleDrop = useCallback(
+    (targetZone: string, cardId: string) => {
+      if (!sessionId || !isYourTurn) return;
+      doAction(sessionId, "move", cardId, targetZone);
+    },
+    [sessionId, doAction, isYourTurn],
+  );
+
+  const handleEndTurn = useCallback(async () => {
+    if (!sessionId || aiRunning) return;
+    setAiRunning(true);
+    const result = await endTurn(sessionId);
+    if (result) {
+      setAuditEntries((prev) => [
+        ...prev,
+        {
+          turn: result.state.turn - 1,
+          decisions: result.ai_decisions,
+          combatResults: result.combat_results,
+        },
+      ]);
+      setShowAudit(true);
+    }
+    setAiRunning(false);
+  }, [sessionId, endTurn, aiRunning]);
+
+  const handleAttackAll = useCallback(async () => {
+    if (!sessionId || !player || !isYourTurn) return;
+    // Select all untapped creatures as attackers
+    const creatures = player.battlefield.filter(
+      (c) => !c.is_land && c.type_line?.match(/creature/i) && !c.tapped,
+    );
+    if (creatures.length === 0) return;
+    const ids = creatures.map((c) => c.instance_id);
+    await declareAttackers(sessionId, ids);
+  }, [sessionId, player, isYourTurn, declareAttackers]);
+
+  const handleResolveCombat = useCallback(async () => {
+    if (!sessionId) return;
+    await resolveCombat(sessionId);
+  }, [sessionId, resolveCombat]);
+
+  const handleConcede = useCallback(async () => {
+    if (!sessionId || state?.game_over) return;
+    if (window.confirm(t("duel.concedeConfirm"))) {
+      await concede(sessionId);
+    }
+  }, [sessionId, concede, state?.game_over, t]);
+
+  // ---- Deck selector flow ----
+  if (selectorStep === "pick-yours") {
+    return (
+      <DeckSelector
+        onSelect={handleSelectYourDeck}
+        onImportText={() => {
+          /* not supported for duel */
+        }}
+        onClose={() => navigate(-1)}
+      />
+    );
+  }
+
+  if (selectorStep === "pick-opponent") {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+        <div className="bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-700">
+            <h2 className="text-lg font-bold text-white">
+              {t("duel.pickOpponentDeck")}
+            </h2>
+            <button
+              onClick={() => setSelectorStep("pick-yours")}
+              className="text-gray-400 hover:text-white text-xl"
+            >
+              &times;
+            </button>
+          </div>
+          <div className="p-2">
+            <DeckSelector
+              onSelect={handleSelectOpponentDeck}
+              onImportText={() => {}}
+              onClose={() => setSelectorStep("pick-yours")}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <div className="text-amber-400 text-lg animate-pulse">
+          {t("duel.settingUp")}
+        </div>
+      </div>
+    );
+  }
+
+  if (!state || !player || !opponent) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <div className="text-red-400">
+          {error || t("duel.noGameState")}
+          <button
+            onClick={() => setSelectorStep("pick-yours")}
+            className="ml-4 text-amber-400 underline"
+          >
+            {t("duel.pickDeck")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Split player battlefield
+  const lands = player.battlefield.filter((c) => c.is_land);
+  const creatures = player.battlefield.filter(
+    (c) => !c.is_land && c.type_line?.match(/creature/i),
+  );
+  const others = player.battlefield.filter(
+    (c) => !c.is_land && !c.type_line?.match(/creature/i),
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-950 flex flex-col select-none">
+      {/* Header */}
+      <div className="bg-gray-900/80 backdrop-blur border-b border-gray-700 px-4 py-2 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => {
+              setSelectorStep("pick-yours");
+              setSessionId(null);
+            }}
+            className="text-gray-400 hover:text-white"
+          >
+            &#x2190; {t("duel.back")}
+          </button>
+          <h1 className="text-white font-bold">{t("duel.title")}</h1>
+          <span className="text-gray-500 text-sm">
+            {playerNames[0]} vs {playerNames[1]}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowAudit(!showAudit)}
+            className={`px-2 py-1 text-xs rounded ${
+              showAudit
+                ? "bg-purple-800 text-white"
+                : "bg-gray-800 text-gray-400"
+            }`}
+            data-testid="audit-toggle"
+          >
+            {t("duel.audit")}
+          </button>
+          <button
+            onClick={() => setShowLog(!showLog)}
+            className={`px-2 py-1 text-xs rounded ${
+              showLog
+                ? "bg-gray-700 text-white"
+                : "bg-gray-800 text-gray-400"
+            }`}
+            data-testid="log-toggle"
+          >
+            {t("duel.log")}
+          </button>
+        </div>
+      </div>
+
+      {/* Main playmat area */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Playmat */}
+        <div className="flex-1 flex flex-col p-3 gap-2 overflow-y-auto">
+          {/* Opponent board (top) */}
+          <OpponentBoard player={opponent} playerName={playerNames[1]} />
+
+          {/* Combat zone (middle) */}
+          <CombatZone
+            combat={state.combat}
+            playerBattlefield={player.battlefield}
+            opponentBattlefield={opponent.battlefield}
+          />
+
+          {/* Your board */}
+          <div className="flex items-center gap-2 px-1">
+            <span className="text-sm font-bold text-green-400">
+              {playerNames[0]}
+            </span>
+            <span className="text-xs text-gray-400">({t("duel.you")})</span>
+            <span className="text-xs text-green-300 ml-auto" data-testid="player-life">
+              {t("duel.life")}: {player.life}
+            </span>
+            <span className="text-xs text-blue-300" data-testid="player-library">
+              {t("duel.library")}: {player.library_count}
+            </span>
+          </div>
+
+          {/* Command zone */}
+          {player.command_zone.length > 0 && (
+            <PlaymatZone
+              zoneName="command_zone"
+              label={t("duel.commandZone")}
+              onDrop={(cardId) => handleDrop("command_zone", cardId)}
+              count={player.command_zone.length}
+              compact
+            >
+              {player.command_zone.map((card) => (
+                <CardToken
+                  key={card.instance_id}
+                  card={card}
+                  size="md"
+                  onClick={(c) => handleCardClick(c, "command_zone")}
+                />
+              ))}
+            </PlaymatZone>
+          )}
+
+          {/* Battlefield */}
+          <PlaymatZone
+            zoneName="battlefield"
+            label={t("duel.battlefield")}
+            onDrop={(cardId) => handleDrop("battlefield", cardId)}
+            count={player.battlefield.length}
+            className="flex-1 min-h-[160px]"
+          >
+            <div className="w-full space-y-2">
+              {creatures.length > 0 && (
+                <div>
+                  <span className="text-[9px] text-gray-500 uppercase">
+                    {t("duel.creatures")}
+                  </span>
+                  <div className="flex flex-wrap gap-1 mt-0.5">
+                    {creatures.map((card) => (
+                      <CardToken
+                        key={card.instance_id}
+                        card={card}
+                        size="md"
+                        onClick={(c) => handleCardClick(c, "battlefield")}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {others.length > 0 && (
+                <div>
+                  <span className="text-[9px] text-gray-500 uppercase">
+                    {t("duel.other")}
+                  </span>
+                  <div className="flex flex-wrap gap-1 mt-0.5">
+                    {others.map((card) => (
+                      <CardToken
+                        key={card.instance_id}
+                        card={card}
+                        size="md"
+                        onClick={(c) => handleCardClick(c, "battlefield")}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {lands.length > 0 && (
+                <div>
+                  <span className="text-[9px] text-gray-500 uppercase">
+                    {t("duel.lands")}
+                  </span>
+                  <div className="flex flex-wrap gap-0.5 mt-0.5">
+                    {lands.map((card) => (
+                      <CardToken
+                        key={card.instance_id}
+                        card={card}
+                        size="sm"
+                        onClick={(c) => handleCardClick(c, "battlefield")}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </PlaymatZone>
+
+          {/* Hand */}
+          <PlaymatZone
+            zoneName="hand"
+            label={t("duel.hand")}
+            onDrop={(cardId) => handleDrop("hand", cardId)}
+            count={player.hand?.length ?? 0}
+            className="bg-gray-900/60"
+          >
+            <div className="flex gap-1 overflow-x-auto pb-1 justify-center">
+              {(player.hand ?? []).map((card) => (
+                <CardToken
+                  key={card.instance_id}
+                  card={card}
+                  size="lg"
+                  onClick={(c) => handleCardClick(c, "hand")}
+                />
+              ))}
+            </div>
+          </PlaymatZone>
+        </div>
+
+        {/* AI Audit sidebar */}
+        {showAudit && (
+          <div className="w-72 border-l border-purple-800/50 p-2 flex-shrink-0 overflow-y-auto bg-gray-900/50">
+            <DuelAuditPanel
+              entries={auditEntries}
+              onClear={() => setAuditEntries([])}
+            />
+          </div>
+        )}
+
+        {/* Action Log sidebar */}
+        {showLog && (
+          <div className="w-64 border-l border-gray-700 p-2 flex-shrink-0">
+            <ActionLog
+              actions={state.action_log}
+              currentTurn={state.turn}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Controls bar */}
+      <DuelControls
+        isYourTurn={isYourTurn}
+        phase={state.phase}
+        turn={state.turn}
+        gameOver={state.game_over}
+        winner={state.winner}
+        playerLife={player.life}
+        opponentLife={opponent.life}
+        onEndTurn={handleEndTurn}
+        onAttackAll={handleAttackAll}
+        onConcede={handleConcede}
+        onResolveCombat={handleResolveCombat}
+        hasCombat={state.combat !== null && !state.combat.damage_dealt}
+        aiRunning={aiRunning}
+      />
+    </div>
+  );
+}
