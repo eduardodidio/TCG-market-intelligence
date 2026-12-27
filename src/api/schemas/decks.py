@@ -223,3 +223,47 @@ class GoldfishResponse(BaseModel):
     sample_hands: list[GoldfishSampleHand]
     total_simulations: int
     total_turns: int
+
+
+class CardStatSchema(BaseModel):
+    name: str
+    times_drawn: int = 0
+    times_cast: int = 0
+    cast_rate: float = 0.0
+    avg_turn_cast: float = 0.0
+    times_in_opening: int = 0
+
+
+class HandQualityBucketSchema(BaseModel):
+    quality_min: float
+    quality_max: float
+    count: int
+    percentage: float
+
+
+class AdvancedGoldfishSampleHand(BaseModel):
+    cards: list[str]
+    quality: float
+    land_count: int
+    mulligans: int = 0
+
+
+class AdvancedGoldfishResponse(BaseModel):
+    deck_id: int
+    total_simulations: int
+    total_turns: int
+    opening_hand_quality: float
+    mana_screw_rate: float
+    mana_flood_rate: float
+    avg_mana_by_turn: list[float]
+    avg_spells_cast_by_turn: list[float]
+    avg_castable_by_turn: list[float]
+    avg_cards_in_hand_by_turn: list[float]
+    land_drop_rate_by_turn: list[float]
+    color_castability: dict[str, float]
+    avg_mulligans: float
+    mulligan_rate: float
+    card_stats: list[CardStatSchema]
+    hand_quality_distribution: list[HandQualityBucketSchema]
+    ramp_on_curve_rate: float
+    sample_hands: list[AdvancedGoldfishSampleHand]

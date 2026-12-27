@@ -17,8 +17,11 @@ from src.api.schemas.deck_ranking import (
     DeckValuePointSchema,
 )
 from src.api.schemas.decks import (
+    AdvancedGoldfishResponse,
+    AdvancedGoldfishSampleHand,
     BudgetAnalysis,
     BudgetEntry,
+    CardStatSchema,
     ColorDistEntry,
     CommanderCandidate,
     DeckCardSchema,
@@ -35,6 +38,7 @@ from src.api.schemas.decks import (
     GeneratedCardSchema,
     GoldfishResponse,
     GoldfishSampleHand,
+    HandQualityBucketSchema,
     IllegalCard,
     LegalityResult,
     ManaCurvePoint,
@@ -742,6 +746,83 @@ def goldfish_deck(
             ],
             total_simulations=result.total_simulations,
             total_turns=result.total_turns,
+        )
+    )
+
+
+@router.post(
+    "/{deck_id}/goldfish-advanced",
+    response_model=ApiResponse[AdvancedGoldfishResponse],
+)
+def goldfish_deck_advanced(
+    deck_id: int,
+    num_simulations: int = Query(default=1000, ge=10, le=10000),
+    turns: int = Query(default=10, ge=3, le=20),
+    repo: Repository = Depends(get_db),
+    user_id: str = Depends(require_auth_or_api_key),
+):
+    """Run advanced Monte Carlo goldfish simulation with per-card stats."""
+    from src.decks.goldfish_advanced import simulate_advanced
+
+    deck = repo.get_deck(deck_id)
+    if not deck:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Deck not found")
+    if deck.user_id != user_id:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Deck not found")
+
+    deck_cards = repo.get_deck_cards(deck_id)
+    if not deck_cards:
+        raise api_error(
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            "Deck has no cards to simulate",
+        )
+
+    card_ids = [dc.card_id for dc in deck_cards if dc.card_id is not None]
+    card_info: dict[int, object] = {}
+    for cid in card_ids:
+        card_row = repo.get_card_by_id(cid)
+        if card_row:
+            card_info[cid] = card_row
+
+    enriched_cards: list[dict] = []
+    for dc in deck_cards:
+        card_dict: dict = {
+            "name_en": dc.name_en,
+            "quantity": dc.quantity,
+            "type_line": None,
+            "mana_cost": None,
+        }
+        if dc.card_id is not None and dc.card_id in card_info:
+            cr = card_info[dc.card_id]
+            card_dict["type_line"] = cr.type_line
+            card_dict["mana_cost"] = cr.mana_cost
+        enriched_cards.append(card_dict)
+
+    result = simulate_advanced(enriched_cards, num_simulations, turns)
+
+    return success_response(
+        data=AdvancedGoldfishResponse(
+            deck_id=deck_id,
+            total_simulations=result.total_simulations,
+            total_turns=result.total_turns,
+            opening_hand_quality=result.opening_hand_quality,
+            mana_screw_rate=result.mana_screw_rate,
+            mana_flood_rate=result.mana_flood_rate,
+            avg_mana_by_turn=result.avg_mana_by_turn,
+            avg_spells_cast_by_turn=result.avg_spells_cast_by_turn,
+            avg_castable_by_turn=result.avg_castable_by_turn,
+            avg_cards_in_hand_by_turn=result.avg_cards_in_hand_by_turn,
+            land_drop_rate_by_turn=result.land_drop_rate_by_turn,
+            color_castability=result.color_castability,
+            avg_mulligans=result.avg_mulligans,
+            mulligan_rate=result.mulligan_rate,
+            card_stats=[CardStatSchema(**cs) for cs in result.card_stats],
+            hand_quality_distribution=[
+                HandQualityBucketSchema(**hq) for hq in result.hand_quality_distribution
+            ],
+            ramp_on_curve_rate=result.ramp_on_curve_rate,
+            sample_hands=[AdvancedGoldfishSampleHand(**sh) for sh in result.sample_hands],
         )
     )
 

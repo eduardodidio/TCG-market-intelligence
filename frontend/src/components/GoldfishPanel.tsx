@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   BarChart,
@@ -317,15 +318,24 @@ export function GoldfishPanel({ deckId }: GoldfishPanelProps) {
         </div>
       )}
 
-      {/* Footer: Simulate Again + info */}
+      {/* Footer: Simulate Again + Advanced + info */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <button
-          onClick={() => loadGoldfish()}
-          className="inline-flex items-center gap-2 rounded-md bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 transition-colors"
-          data-testid="simulate-again-btn"
-        >
-          {t("decks.goldfish.simulateAgain")}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => loadGoldfish()}
+            className="inline-flex items-center gap-2 rounded-md bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-400 transition-colors"
+            data-testid="simulate-again-btn"
+          >
+            {t("decks.goldfish.simulateAgain")}
+          </button>
+          <Link
+            to={`/decks/${deckId}/sim-stats`}
+            className="inline-flex items-center gap-2 rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-500 transition-colors"
+            data-testid="advanced-sim-btn"
+          >
+            Monte Carlo Advanced
+          </Link>
+        </div>
         <p className="text-xs text-slate-500" data-testid="simulation-info">
           {t("decks.goldfish.simulations", { count: data.total_simulations })}
         </p>

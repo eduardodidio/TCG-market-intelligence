@@ -110,6 +110,7 @@ const NotFoundPage = lazy(() =>
   import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
 );
 const GoldFishPage = lazy(() => import("./pages/GoldFishPage"));
+const SimStatsPage = lazy(() => import("./pages/SimStatsPage"));
 
 /**
  * Syncs user's preferred_language from their profile to the LanguageContext
@@ -346,6 +347,16 @@ export default function App() {
                     fallback={<LoadingSpinner message="Loading page..." />}
                   >
                     <GoldFishPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/decks/:deckId/sim-stats"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <SimStatsPage />
                   </Suspense>
                 }
               />
