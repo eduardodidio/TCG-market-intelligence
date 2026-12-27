@@ -28,6 +28,7 @@ class CardInstanceSchema(BaseModel):
     face_down: bool = False
     counters: dict[str, int] = {}
     attached_to: str | None = None
+    keywords: list[str] = []
 
 
 class PlayerStateSchema(BaseModel):

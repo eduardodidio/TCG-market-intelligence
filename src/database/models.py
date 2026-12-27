@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -679,3 +680,25 @@ class UserNewsReadRow(Base):
         UniqueConstraint("user_id", "news_item_id", name="uq_user_news_read"),
         Index("ix_user_news_reads_user", "user_id"),
     )
+
+
+class GameResultRow(Base):
+    __tablename__ = "game_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    # game_type: "duel", "ai_vs_ai", "tournament", "goldfish"
+    game_type: Mapped[str] = mapped_column(String(30))
+    deck_a_id: Mapped[int | None] = mapped_column(
+        ForeignKey("decks.id", ondelete="SET NULL"), nullable=True
+    )
+    deck_b_id: Mapped[int | None] = mapped_column(
+        ForeignKey("decks.id", ondelete="SET NULL"), nullable=True
+    )
+    deck_a_name: Mapped[str] = mapped_column(String(200))
+    deck_b_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    winner_idx: Mapped[int | None] = mapped_column(nullable=True)  # 0 or 1
+    kill_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    total_turns: Mapped[int] = mapped_column(default=0)
+    difficulty: Mapped[str] = mapped_column(String(20), default="basic")
+    played_at: Mapped[datetime] = mapped_column(server_default=func.now())

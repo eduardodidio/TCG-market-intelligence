@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
 from typing import Any
@@ -14,15 +15,18 @@ from src.api.schemas.duel import (
     AIvsAIRequest,
     AIvsAIResponse,
     CombatStateSchema,
+    DeckStatsSchema,
     DeclareAttackersRequest,
     DuelPlayerSchema,
     DuelStartRequest,
     DuelStartResponse,
     DuelStateSchema,
     DuelTurnResult,
+    GameResultSchema,
     GameSummaryResponse,
     GameSummarySchema,
     KeyTurnSchema,
+    LeaderboardEntrySchema,
     MatchupResultSchema,
     PlayByPlayEntrySchema,
     PlayerGameStatsSchema,
@@ -43,6 +47,8 @@ from src.api.schemas.goldfish_interactive import (
 from src.database.repository import Repository
 from src.decks.duel_engine import DuelState
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/duel", tags=["duel"])
 
 # ---------------------------------------------------------------------------
@@ -61,13 +67,18 @@ _replay_sessions: dict[str, Any] = {}  # sid -> ReplayRecorder
 _summary_sessions: dict[str, Any] = {}  # sid -> GameSummary
 
 
-def _store_duel(duel: DuelState, player_names: list[str] | None = None) -> str:
+def _store_duel(
+    duel: DuelState,
+    player_names: list[str] | None = None,
+    deck_ids: list[int | None] | None = None,
+) -> str:
     """Store a duel session, keyed by game.session_id."""
     sid = duel.game.session_id
     with _duel_lock:
         _duel_sessions[sid] = {
             "duel": duel,
             "player_names": player_names or ["Human", "AI"],
+            "deck_ids": deck_ids or [None, None],
         }
     return sid
 
@@ -109,6 +120,7 @@ def _card_to_schema(card) -> CardInstanceSchema:
         face_down=card.face_down,
         counters=card.counters,
         attached_to=card.attached_to,
+        keywords=sorted(card.keywords) if hasattr(card, "keywords") else [],
     )
 
 
@@ -179,6 +191,149 @@ def _duel_state_schema(duel: DuelState, sid: str) -> DuelStateSchema:
 
 
 # ---------------------------------------------------------------------------
+# Game history helpers (T05)
+# ---------------------------------------------------------------------------
+
+
+def _determine_kill_method(duel: DuelState) -> str | None:
+    """Determine how the game ended based on duel state."""
+    if not duel.game_over or duel.winner is None:
+        return None
+    loser = 1 - duel.winner
+    loser_state = duel.game.players[loser]
+    if loser_state.life <= 0:
+        for _cmd_key, dmg in loser_state.commander_damage.items():
+            if dmg >= 21:
+                return "commander_damage"
+        return "combat_damage"
+    if not loser_state.library and not loser_state.hand:
+        return "decked"
+    return "concede"
+
+
+def _save_game_result(sid: str, user_id: int, repo: Repository) -> None:
+    """Auto-save a game result for a finished duel session.
+
+    Errors are logged but never propagated — the save is best-effort so
+    it does not break the gameplay endpoint.
+    """
+    entry = _get_duel_entry(sid)
+    if not entry:
+        return
+    duel: DuelState = entry["duel"]
+    if not duel.game_over:
+        return
+    deck_ids = entry.get("deck_ids", [None, None])
+    names = entry.get("player_names", ["Player 0", "Player 1"])
+    try:
+        repo.save_game_result(
+            user_id=user_id,
+            game_type="duel",
+            deck_a_id=deck_ids[0] if deck_ids else None,
+            deck_b_id=deck_ids[1] if len(deck_ids) > 1 else None,
+            deck_a_name=names[0],
+            deck_b_name=names[1] if len(names) > 1 else None,
+            winner_idx=duel.winner,
+            kill_method=_determine_kill_method(duel),
+            total_turns=duel.game.turn,
+        )
+    except Exception:
+        logger.warning("Failed to save game result for session %s", sid, exc_info=True)
+
+
+# ---------------------------------------------------------------------------
+# Static endpoints (MUST come before /{sid}/... routes)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/history", response_model=ApiResponse[list[GameResultSchema]])
+def get_game_history(
+    game_type: str | None = None,
+    deck_id: int | None = None,
+    limit: int = 50,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """List game results for the current user."""
+    rows = repo.get_game_results(
+        user_id=user_id,
+        game_type=game_type,
+        deck_id=deck_id,
+        limit=limit,
+    )
+    results = [
+        GameResultSchema(
+            id=r.id,
+            game_type=r.game_type,
+            deck_a_name=r.deck_a_name,
+            deck_b_name=r.deck_b_name,
+            winner_idx=r.winner_idx,
+            kill_method=r.kill_method,
+            total_turns=r.total_turns,
+            difficulty=r.difficulty,
+            played_at=r.played_at.isoformat() if r.played_at else "",
+        )
+        for r in rows
+    ]
+    return success_response(results)
+
+
+@router.get("/leaderboard", response_model=ApiResponse[list[LeaderboardEntrySchema]])
+def get_leaderboard(
+    limit: int = 20,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Deck win-rate leaderboard."""
+    entries = repo.get_deck_leaderboard(user_id=user_id, limit=limit)
+    result = [
+        LeaderboardEntrySchema(
+            rank=idx + 1,
+            deck_id=e["deck_id"],
+            deck_name=e["deck_name"],
+            wins=e["wins"],
+            losses=e["losses"],
+            win_rate=e["win_rate"],
+        )
+        for idx, e in enumerate(entries)
+    ]
+    return success_response(result)
+
+
+@router.get("/deck/{deck_id}/stats", response_model=ApiResponse[DeckStatsSchema])
+def get_deck_stats(
+    deck_id: int,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Per-deck win/loss/rate stats."""
+    rates = repo.get_deck_win_rates(user_id=user_id)
+    for entry in rates:
+        if entry["deck_id"] == deck_id:
+            return success_response(
+                DeckStatsSchema(
+                    deck_id=entry["deck_id"],
+                    deck_name=entry["deck_name"],
+                    wins=entry["wins"],
+                    losses=entry["losses"],
+                    win_rate=entry["win_rate"],
+                    games_played=entry["total"],
+                )
+            )
+    # No games found for this deck — return zeroes
+    return success_response(
+        DeckStatsSchema(
+            deck_id=deck_id,
+            deck_name=f"Deck {deck_id}",
+            wins=0,
+            losses=0,
+            win_rate=0.0,
+            games_played=0,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
 
@@ -231,7 +386,8 @@ def start_duel(
 
     duel = initialize_duel(cards_a, cards_b, commander_a, commander_b)
     player_names = [player_a_name, player_b_name]
-    sid = _store_duel(duel, player_names)
+    deck_ids = [req.deck_id_a, req.deck_id_b if req.deck_id_b else None]
+    sid = _store_duel(duel, player_names, deck_ids=deck_ids)
 
     # Start replay recording (T08)
     from src.decks.replay import ReplayRecorder
@@ -369,6 +525,7 @@ def resolve_combat_endpoint(
 def end_turn_endpoint(
     sid: str,
     user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
 ):
     """End human turn, run full AI turn, return to human."""
     from src.decks.ai_player import AIPlayer
@@ -450,7 +607,9 @@ def end_turn_endpoint(
     # Check win condition after AI turn
     check_win_condition(duel)
 
-    if not duel.game_over:
+    if duel.game_over:
+        _save_game_result(sid, user_id, repo)
+    else:
         # Advance back to human turn
         advance_turn(duel)  # active_player becomes 0
 
@@ -480,6 +639,7 @@ def get_duel_state(
 def concede_duel(
     sid: str,
     user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
 ):
     """Concede the game — opponent wins."""
     duel = _get_duel(sid)
@@ -497,6 +657,8 @@ def concede_duel(
     from src.decks.game_actions import _log
 
     _log(duel.game, "concede", player=0, details="Player 0 concedes — Player 1 wins!")
+
+    _save_game_result(sid, user_id, repo)
 
     return success_response(_duel_state_schema(duel, sid))
 
@@ -585,6 +747,23 @@ def ai_vs_ai(
 
     winner_name = name_a if result.winner == 0 else name_b
 
+    # Auto-save game result (T05)
+    try:
+        repo.save_game_result(
+            user_id=user_id,
+            game_type="ai_vs_ai",
+            deck_a_id=req.deck_id_a,
+            deck_b_id=req.deck_id_b,
+            deck_a_name=name_a,
+            deck_b_name=name_b,
+            winner_idx=result.winner,
+            kill_method=result.kill_method,
+            total_turns=result.turns,
+            difficulty=req.difficulty,
+        )
+    except Exception:
+        logger.warning("Failed to save AI vs AI game result", exc_info=True)
+
     return success_response(
         AIvsAIResponse(
             winner=result.winner,
@@ -642,6 +821,55 @@ def run_tournament_endpoint(
         games_per_matchup=req.games_per_matchup,
         max_turns=req.max_turns,
     )
+
+    # Auto-save per-matchup results (T05)
+    try:
+        for m in result.matchups:
+            deck_a_id = req.deck_ids[m.deck_a_idx]
+            deck_b_id = req.deck_ids[m.deck_b_idx]
+            name_a = result.deck_names[m.deck_a_idx]
+            name_b = result.deck_names[m.deck_b_idx]
+            # Save one result per game in the matchup
+            for _g in range(m.wins_a):
+                repo.save_game_result(
+                    user_id=user_id,
+                    game_type="tournament",
+                    deck_a_id=deck_a_id,
+                    deck_b_id=deck_b_id,
+                    deck_a_name=name_a,
+                    deck_b_name=name_b,
+                    winner_idx=0,
+                    kill_method=None,
+                    total_turns=round(m.avg_turns),
+                )
+            for _g in range(m.wins_b):
+                repo.save_game_result(
+                    user_id=user_id,
+                    game_type="tournament",
+                    deck_a_id=deck_a_id,
+                    deck_b_id=deck_b_id,
+                    deck_a_name=name_a,
+                    deck_b_name=name_b,
+                    winner_idx=1,
+                    kill_method=None,
+                    total_turns=round(m.avg_turns),
+                )
+            # Draws (games with no winner)
+            draws = m.games_played - m.wins_a - m.wins_b
+            for _g in range(draws):
+                repo.save_game_result(
+                    user_id=user_id,
+                    game_type="tournament",
+                    deck_a_id=deck_a_id,
+                    deck_b_id=deck_b_id,
+                    deck_a_name=name_a,
+                    deck_b_name=name_b,
+                    winner_idx=None,
+                    kill_method=None,
+                    total_turns=round(m.avg_turns),
+                )
+    except Exception:
+        logger.warning("Failed to save tournament game results", exc_info=True)
 
     return success_response(
         TournamentResponse(
@@ -885,6 +1113,7 @@ def _load_deck_cards(repo: Repository, deck_id: int) -> list[dict]:
             entry["image_uri"] = getattr(card_row, "image_uri", None)
             entry["power"] = getattr(card_row, "power", None)
             entry["toughness"] = getattr(card_row, "toughness", None)
+            entry["oracle_text"] = getattr(card_row, "oracle_text", None)
         cards.append(entry)
     return cards
 

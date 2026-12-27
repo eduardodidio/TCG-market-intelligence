@@ -114,6 +114,7 @@ const DuelPage = lazy(() => import("./pages/DuelPage"));
 const SimStatsPage = lazy(() => import("./pages/SimStatsPage"));
 const ReplayPage = lazy(() => import("./pages/ReplayPage"));
 const ArenaPage = lazy(() => import("./pages/ArenaPage"));
+const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
 
 /**
  * Syncs user's preferred_language from their profile to the LanguageContext
@@ -390,6 +391,16 @@ export default function App() {
                     fallback={<LoadingSpinner message="Loading page..." />}
                   >
                     <ArenaPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/goldfish/leaderboard"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <LeaderboardPage />
                   </Suspense>
                 }
               />

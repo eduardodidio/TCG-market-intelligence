@@ -55,6 +55,7 @@ class CardInstance:
     face_down: bool = False
     counters: dict[str, int] = field(default_factory=dict)
     attached_to: str | None = None  # instance_id of card this is attached to
+    keywords: set[str] = field(default_factory=set)  # {"flying", "trample", ...}
     # Card data for enrichment
     card_data: dict[str, Any] = field(default_factory=dict)
 
@@ -74,6 +75,7 @@ class CardInstance:
             "face_down": self.face_down,
             "counters": self.counters,
             "attached_to": self.attached_to,
+            "keywords": sorted(self.keywords),
         }
 
 
@@ -248,6 +250,8 @@ class GameState:
                             v = json.loads(v) if v else {}
                         if k == "card_data" and isinstance(v, str):
                             v = json.loads(v) if v else {}
+                        if k == "keywords" and isinstance(v, list):
+                            v = set(v)
                         setattr(ci, k, v)
                     cards.append(ci)
                 setattr(p, zone_name, cards)

@@ -2,8 +2,9 @@
 
 Orchestrates turn alternation, combat phases, and win condition checks.
 Pure Python — no DB, no FastAPI imports. Reuses GameState and game_actions.
-v1: no keywords (trample, first strike, deathtouch, flying), no stack/priority,
-single blocker per attacker.
+v2: keyword-aware combat (flying, trample, first strike, double strike,
+deathtouch, lifelink, vigilance, menace, indestructible). Multiple blockers
+supported (required for menace). No stack/priority.
 """
 
 from __future__ import annotations
@@ -71,6 +72,11 @@ def _get_toughness(card: CardInstance) -> int:
         return int(card.toughness) if card.toughness else 0
     except ValueError:
         return 0
+
+
+def _has_keyword(card: CardInstance, keyword: str) -> bool:
+    """Check if a card has a specific keyword ability."""
+    return keyword in card.keywords
 
 
 def _defending_player_idx(state: DuelState) -> int:
@@ -214,10 +220,10 @@ def declare_attackers(state: DuelState, attacker_ids: list[str]) -> DuelState:
             raise ValueError(f"Card {card.name} ({aid}) is already tapped")
         valid_ids.append(aid)
 
-    # Tap attackers
+    # Tap attackers (vigilance creatures don't tap)
     for aid in valid_ids:
         card = _find_on_battlefield(active, aid)
-        if card:
+        if card and not _has_keyword(card, "vigilance"):
             card.tapped = True
 
     state.combat = CombatState(attackers=valid_ids)
@@ -241,12 +247,16 @@ def declare_blockers(
     """Assign blockers from the defending player.
 
     blocker_assignments: {attacker_instance_id: [blocker_instance_id, ...]}
-    v1 constraint: at most one blocker per attacker.
+    Multiple blockers per attacker allowed (required for menace).
+    Flying: only creatures with flying or reach can block a flyer.
+    Menace: must be blocked by 2+ creatures or not at all.
     """
     if state.combat is None:
         raise ValueError("No combat state — declare attackers first")
 
     game = state.game
+    active_idx = game.active_player
+    active = game.players[active_idx]
     defending_idx = _defending_player_idx(state)
     defender = game.players[defending_idx]
 
@@ -256,9 +266,7 @@ def declare_blockers(
         if attacker_id not in state.combat.attackers:
             raise ValueError(f"Card {attacker_id} is not an attacker")
 
-        # v1: single blocker per attacker
-        if len(blocker_ids) > 1:
-            raise ValueError(f"v1: only one blocker per attacker (got {len(blocker_ids)})")
+        attacker = _find_on_battlefield(active, attacker_id)
 
         for bid in blocker_ids:
             if bid in used_blockers:
@@ -272,7 +280,22 @@ def declare_blockers(
             if card.tapped:
                 raise ValueError(f"Blocker {card.name} ({bid}) is tapped")
 
+            # Flying validation: only flying/reach can block a flyer
+            if attacker and _has_keyword(attacker, "flying"):
+                if not (_has_keyword(card, "flying") or _has_keyword(card, "reach")):
+                    raise ValueError(
+                        f"Blocker {card.name} ({bid}) cannot block flying attacker "
+                        f"{attacker.name} without flying or reach"
+                    )
+
             used_blockers.add(bid)
+
+        # Menace validation: must be blocked by 2+ or not at all
+        if attacker and _has_keyword(attacker, "menace") and len(blocker_ids) == 1:
+            raise ValueError(
+                f"Attacker {attacker.name} ({attacker_id}) has menace — "
+                f"must be blocked by 2+ creatures or not at all"
+            )
 
     state.combat.blockers = blocker_assignments
     game.phase = Phase.COMBAT_BLOCKERS
@@ -289,14 +312,10 @@ def declare_blockers(
 
 
 def resolve_combat(state: DuelState) -> DuelState:
-    """Resolve combat damage.
+    """Resolve combat damage with full keyword support.
 
-    For each attacker:
-      - If blocked: attacker deals power damage to first blocker; blocker
-        deals its power as damage back. Destroy either if damage >= toughness.
-      - If unblocked: attacker deals power damage to defending player's life.
-        If attacker is a commander, track commander damage.
-    Destroyed creatures move to graveyard. Clears combat state, sets MAIN2.
+    Handles: first strike, double strike, trample, deathtouch, lifelink,
+    indestructible, and their interactions. Multiple blockers supported.
     """
     if state.combat is None:
         raise ValueError("No combat to resolve")
@@ -307,57 +326,176 @@ def resolve_combat(state: DuelState) -> DuelState:
     active = game.players[active_idx]
     defender = game.players[defending_idx]
 
+    # Collect all attacker/blocker pairs for phased resolution
+    combats: list[tuple[str, list[str]]] = []
+    for attacker_id in state.combat.attackers:
+        blocker_ids = state.combat.blockers.get(attacker_id, [])
+        combats.append((attacker_id, list(blocker_ids)))
+
+    # Phase 1: First-strike damage (creatures with first_strike or double_strike)
+    destroyed_active_fs: list[str] = []
+    destroyed_defending_fs: list[str] = []
+
+    has_first_strike_phase = False
+    for attacker_id, blocker_ids in combats:
+        attacker = _find_on_battlefield(active, attacker_id)
+        if attacker is None:
+            continue
+        blockers = [_find_on_battlefield(defender, bid) for bid in blocker_ids]
+        blockers_alive = [b for b in blockers if b is not None]
+
+        atk_has_fs = _has_keyword(attacker, "first_strike") or _has_keyword(
+            attacker, "double_strike"
+        )
+        any_blocker_fs = any(
+            _has_keyword(b, "first_strike") or _has_keyword(b, "double_strike")
+            for b in blockers_alive
+        )
+        if atk_has_fs or any_blocker_fs:
+            has_first_strike_phase = True
+            break
+
+    if has_first_strike_phase:
+        for attacker_id, blocker_ids in combats:
+            attacker = _find_on_battlefield(active, attacker_id)
+            if attacker is None:
+                continue
+
+            atk_has_fs = _has_keyword(attacker, "first_strike") or _has_keyword(
+                attacker, "double_strike"
+            )
+
+            if blocker_ids:
+                blockers = [(bid, _find_on_battlefield(defender, bid)) for bid in blocker_ids]
+                blockers_alive = [(bid, b) for bid, b in blockers if b is not None]
+
+                if not blockers_alive:
+                    # All blockers gone — if attacker has FS, damage goes through
+                    if atk_has_fs:
+                        _deal_combat_damage_to_player(
+                            state, defending_idx, _get_power(attacker), attacker, active_idx
+                        )
+                    continue
+
+                # Attacker first-strike damage to blockers
+                if atk_has_fs:
+                    destroyed_b = _assign_attacker_damage_to_blockers(
+                        attacker, blockers_alive, state, defending_idx, active_idx
+                    )
+                    destroyed_defending_fs.extend(destroyed_b)
+
+                # Blocker first-strike damage to attacker
+                for bid, blocker in blockers_alive:
+                    if _has_keyword(blocker, "first_strike") or _has_keyword(
+                        blocker, "double_strike"
+                    ):
+                        if _is_lethal(blocker, attacker, _get_power(blocker)):
+                            if not _has_keyword(attacker, "indestructible"):
+                                destroyed_active_fs.append(attacker_id)
+            else:
+                # Unblocked — first-strike damage to player
+                if atk_has_fs:
+                    _deal_combat_damage_to_player(
+                        state, defending_idx, _get_power(attacker), attacker, active_idx
+                    )
+
+        # Remove creatures destroyed in first-strike phase
+        for cid in destroyed_defending_fs:
+            _destroy_creature(defender, cid, game, defending_idx)
+        for cid in destroyed_active_fs:
+            _destroy_creature(active, cid, game, active_idx)
+
+    # Phase 2: Regular damage
     destroyed_active: list[str] = []
     destroyed_defending: list[str] = []
 
-    for attacker_id in state.combat.attackers:
+    for attacker_id, blocker_ids in combats:
         attacker = _find_on_battlefield(active, attacker_id)
         if attacker is None:
-            continue  # may have been removed
+            continue  # Died in first-strike phase
 
-        attacker_power = _get_power(attacker)
-        attacker_toughness = _get_toughness(attacker)
-
-        blocker_ids = state.combat.blockers.get(attacker_id, [])
+        atk_has_fs_only = _has_keyword(attacker, "first_strike") and not _has_keyword(
+            attacker, "double_strike"
+        )
+        atk_has_ds = _has_keyword(attacker, "double_strike")
+        atk_dealt_in_fs = has_first_strike_phase and (atk_has_fs_only or atk_has_ds)
 
         if blocker_ids:
-            # Blocked — mutual damage with first blocker (v1: single blocker)
-            blocker_id = blocker_ids[0]
-            blocker = _find_on_battlefield(defender, blocker_id)
-            if blocker is None:
-                # Blocker gone, attacker damage goes through
-                _deal_player_damage(state, defending_idx, attacker_power, attacker)
+            blockers = [(bid, _find_on_battlefield(defender, bid)) for bid in blocker_ids]
+            blockers_alive = [(bid, b) for bid, b in blockers if b is not None]
+
+            if not blockers_alive:
+                # All blockers died in first-strike — attacker damage to player
+                if not atk_dealt_in_fs or atk_has_ds:
+                    _deal_combat_damage_to_player(
+                        state, defending_idx, _get_power(attacker), attacker, active_idx
+                    )
                 continue
 
-            blocker_power = _get_power(blocker)
-            blocker_toughness = _get_toughness(blocker)
-
+            # Log the combat — include attacker keywords if any
+            atk_kw = ""
+            if attacker.keywords:
+                atk_kw = ", " + ", ".join(sorted(attacker.keywords))
+            blocker_names = ", ".join(
+                f"{b.name} ({_get_power(b)}/{_get_toughness(b)})" for _, b in blockers_alive
+            )
             _log(
                 game,
                 "combat_damage",
                 player=active_idx,
                 details=(
-                    f"{attacker.name} ({attacker_power}/{attacker_toughness}) "
-                    f"blocked by {blocker.name} ({blocker_power}/{blocker_toughness})"
+                    f"{attacker.name} ({_get_power(attacker)}/{_get_toughness(attacker)}"
+                    f"{atk_kw}) blocked by {blocker_names}"
                 ),
             )
 
-            # Attacker damage to blocker
-            if attacker_power >= blocker_toughness:
-                destroyed_defending.append(blocker_id)
+            # Attacker deals regular damage (skip if first_strike only, unless double_strike)
+            if not atk_dealt_in_fs or atk_has_ds:
+                destroyed_b = _assign_attacker_damage_to_blockers(
+                    attacker, blockers_alive, state, defending_idx, active_idx
+                )
+                destroyed_defending.extend(destroyed_b)
 
-            # Blocker damage to attacker
-            if blocker_power >= attacker_toughness:
-                destroyed_active.append(attacker_id)
+            # Blockers deal regular damage to attacker
+            for bid, blocker in blockers_alive:
+                blk_has_fs_only = _has_keyword(blocker, "first_strike") and not _has_keyword(
+                    blocker, "double_strike"
+                )
+                blk_has_ds = _has_keyword(blocker, "double_strike")
+                blk_dealt_in_fs = has_first_strike_phase and (blk_has_fs_only or blk_has_ds)
+
+                if not blk_dealt_in_fs or blk_has_ds:
+                    blocker_power = _get_power(blocker)
+                    if _is_lethal(blocker, attacker, blocker_power):
+                        if not _has_keyword(attacker, "indestructible"):
+                            if attacker_id not in destroyed_active:
+                                destroyed_active.append(attacker_id)
+                    # Lifelink on blocker
+                    if _has_keyword(blocker, "lifelink") and blocker_power > 0:
+                        game.players[defending_idx].life += blocker_power
+                        _log(
+                            game,
+                            "combat_damage",
+                            player=defending_idx,
+                            card_name=blocker.name,
+                            card_id=blocker.instance_id,
+                            details=(
+                                f"Player {defending_idx} gains {blocker_power} life "
+                                f"(lifelink) (life: {game.players[defending_idx].life})"
+                            ),
+                        )
         else:
-            # Unblocked — damage to defending player
-            _deal_player_damage(state, defending_idx, attacker_power, attacker)
+            # Unblocked — damage to defending player (skip if already dealt in FS-only)
+            if not atk_dealt_in_fs or atk_has_ds:
+                _deal_combat_damage_to_player(
+                    state, defending_idx, _get_power(attacker), attacker, active_idx
+                )
 
     # Move destroyed creatures to graveyard
-    for cid in destroyed_active:
-        _destroy_creature(active, cid, game, active_idx)
     for cid in destroyed_defending:
         _destroy_creature(defender, cid, game, defending_idx)
+    for cid in destroyed_active:
+        _destroy_creature(active, cid, game, active_idx)
 
     state.combat.damage_dealt = True
     state.combat = None
@@ -422,6 +560,152 @@ def check_win_condition(state: DuelState) -> DuelState:
 # ---------------------------------------------------------------------------
 
 
+def _is_lethal(source: CardInstance, target: CardInstance, damage: int) -> bool:
+    """Check if damage from source is lethal to target.
+
+    Deathtouch: any damage >= 1 is lethal (but not vs indestructible for destroy).
+    Normal: damage >= toughness is lethal.
+    """
+    if damage <= 0:
+        return False
+    if _has_keyword(source, "deathtouch"):
+        return True  # 1 damage is lethal with deathtouch
+    return damage >= _get_toughness(target)
+
+
+def _assign_attacker_damage_to_blockers(
+    attacker: CardInstance,
+    blockers_alive: list[tuple[str, CardInstance]],
+    state: DuelState,
+    defending_idx: int,
+    active_idx: int,
+) -> list[str]:
+    """Assign attacker damage across blockers, with trample/deathtouch/lifelink.
+
+    Returns list of blocker instance_ids that are destroyed.
+    Damage order: assign lethal to first blocker, then next, etc.
+    With deathtouch, only 1 damage needed per blocker.
+    Trample excess goes to defending player.
+    Lifelink: controller gains life for all damage dealt.
+    """
+    attacker_power = _get_power(attacker)
+    has_trample = _has_keyword(attacker, "trample")
+    has_deathtouch = _has_keyword(attacker, "deathtouch")
+    has_lifelink = _has_keyword(attacker, "lifelink")
+    game = state.game
+
+    remaining_damage = attacker_power
+    destroyed: list[str] = []
+    total_lifelink_damage = 0
+
+    for bid, blocker in blockers_alive:
+        if remaining_damage <= 0:
+            break
+
+        blocker_toughness = _get_toughness(blocker)
+
+        # With deathtouch, 1 damage is enough to be "lethal"
+        lethal_amount = 1 if has_deathtouch else blocker_toughness
+        damage_to_blocker = min(remaining_damage, lethal_amount)
+        remaining_damage -= damage_to_blocker
+        total_lifelink_damage += damage_to_blocker
+
+        # Check if blocker is destroyed
+        is_lethal = has_deathtouch or (damage_to_blocker >= blocker_toughness)
+        if is_lethal and not _has_keyword(blocker, "indestructible"):
+            destroyed.append(bid)
+
+    # Trample: excess damage goes to defending player
+    if has_trample and remaining_damage > 0:
+        total_lifelink_damage += remaining_damage
+        # Use low-level damage (not _deal_combat_damage_to_player) to avoid
+        # double-counting lifelink — we handle lifelink for ALL damage below.
+        player = game.players[defending_idx]
+        player.life -= remaining_damage
+        _log(
+            game,
+            "combat_damage",
+            player=defending_idx,
+            card_name=attacker.name,
+            card_id=attacker.instance_id,
+            details=(
+                f"{attacker.name} (trample) tramples {remaining_damage} damage to "
+                f"Player {defending_idx} (life: {player.life})"
+            ),
+        )
+        # Track commander damage for trample
+        if attacker.is_commander:
+            cmd_key = attacker.name
+            current = player.commander_damage.get(cmd_key, 0)
+            player.commander_damage[cmd_key] = current + remaining_damage
+
+    # Lifelink: controller gains life for all damage dealt (blocker + trample)
+    if has_lifelink and total_lifelink_damage > 0:
+        game.players[active_idx].life += total_lifelink_damage
+        _log(
+            game,
+            "combat_damage",
+            player=active_idx,
+            card_name=attacker.name,
+            card_id=attacker.instance_id,
+            details=(
+                f"Player {active_idx} gains {total_lifelink_damage} life "
+                f"(lifelink) (life: {game.players[active_idx].life})"
+            ),
+        )
+
+    return destroyed
+
+
+def _deal_combat_damage_to_player(
+    state: DuelState,
+    target_player_idx: int,
+    damage: int,
+    source: CardInstance,
+    source_player_idx: int,
+) -> None:
+    """Deal combat damage to a player, handling lifelink and commander tracking."""
+    if damage <= 0:
+        return
+
+    game = state.game
+    player = game.players[target_player_idx]
+    player.life -= damage
+
+    _log(
+        game,
+        "combat_damage",
+        player=target_player_idx,
+        card_name=source.name,
+        card_id=source.instance_id,
+        details=(
+            f"{source.name} deals {damage} damage to Player {target_player_idx} "
+            f"(life: {player.life})"
+        ),
+    )
+
+    # Lifelink: controller gains life for damage dealt to player
+    if _has_keyword(source, "lifelink"):
+        game.players[source_player_idx].life += damage
+        _log(
+            game,
+            "combat_damage",
+            player=source_player_idx,
+            card_name=source.name,
+            card_id=source.instance_id,
+            details=(
+                f"Player {source_player_idx} gains {damage} life "
+                f"(lifelink) (life: {game.players[source_player_idx].life})"
+            ),
+        )
+
+    # Track commander damage
+    if source.is_commander:
+        cmd_key = source.name
+        current = player.commander_damage.get(cmd_key, 0)
+        player.commander_damage[cmd_key] = current + damage
+
+
 def _find_on_battlefield(player: PlayerState, instance_id: str) -> CardInstance | None:
     for card in player.battlefield:
         if card.instance_id == instance_id:
@@ -474,6 +758,11 @@ def _destroy_creature(
             player.battlefield.pop(i)
             card.tapped = False
             player.graveyard.append(card)
+            kw_notes: list[str] = []
+            if card.keywords:
+                for kw in sorted(card.keywords):
+                    kw_notes.append(kw)
+            kw_suffix = f" [{', '.join(kw_notes)}]" if kw_notes else ""
             _log(
                 game,
                 "destroy",
@@ -482,6 +771,6 @@ def _destroy_creature(
                 card_id=card.instance_id,
                 source_zone="battlefield",
                 target_zone="graveyard",
-                details=f"{card.name} destroyed in combat",
+                details=f"{card.name} destroyed in combat{kw_suffix}",
             )
             return

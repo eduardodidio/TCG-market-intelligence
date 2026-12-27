@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import type { CardInstance } from '../../api/goldfishLive';
+import KeywordBadges from './KeywordBadges';
 
 // Scryfall image URL builder
 function getImageUrl(card: CardInstance): string {
@@ -122,6 +123,11 @@ export default function CardToken({
           </div>
         )}
       </div>
+
+      {/* Keyword badges */}
+      {(card.keywords?.length ?? 0) > 0 && (
+        <KeywordBadges keywords={card.keywords!} />
+      )}
 
       {/* Hover zoom */}
       {showZoom && !imgError && (

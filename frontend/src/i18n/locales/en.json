@@ -59,7 +59,8 @@
     "deckEvaluator": "Deck Evaluator",
     "news": "News",
     "duel": "Duel Arena",
-    "arena": "Arena"
+    "arena": "Arena",
+    "leaderboard": "Leaderboard"
   },
   "arena": {
     "title": "Arena",
@@ -1717,6 +1718,22 @@
     "noGameState": "No game state",
     "pickDeck": "Pick a deck",
     "pickOpponentDeck": "Pick Opponent's Deck"
+  },
+  "leaderboard": {
+    "pageTitle": "Leaderboard",
+    "deckRankings": "Deck Rankings",
+    "recentGames": "Recent Games",
+    "rank": "Rank",
+    "deckName": "Deck Name",
+    "wins": "Wins",
+    "losses": "Losses",
+    "winRate": "Win Rate",
+    "emptyTitle": "No rankings yet",
+    "emptyDescription": "No games played yet. Start a duel to build your leaderboard!",
+    "noGames": "No recent games",
+    "noGamesDescription": "Play a duel or run a tournament to see game history here.",
+    "won": "won",
+    "turns": "turns"
   },
   "replay": {
     "title": "Replay",

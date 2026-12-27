@@ -54,6 +54,12 @@ make run-backfill SET=dominaria-remastered LIMIT=5
   - **Accessibility**: `alertdialog`/`dialog` roles on modals, `progressbar`
     on set completion, `aria-labels` throughout.
   - **i18n**: 150+ hardcoded strings wrapped, 14 new keys (en + pt-BR).
+- **GoldFish Simulator** (F200 + F213 + F215) — Interactive MTG playtesting engine:
+  - **Phase 1 — Interactive GoldFish** (F200): Visual solitaire playtest with drag-and-drop zones (hand, battlefield, graveyard, exile, command zone), London mulligan, tap/untap animations, keyboard shortcuts, Scryfall card images.
+  - **Phase 2 — Monte Carlo Stats** (F213): Advanced simulation with 1000-game Monte Carlo, mana curve analysis, castability heatmap, opening hand analyzer, per-card statistics dashboard.
+  - **Phase 3 — AI Player + Duels** (F200): Heuristic AI engine with mulligan decisions, combat math, priority system. 1v1 duel mode (human vs AI) with full turn structure and combat resolution. AI audit trail with reasoning for every decision.
+  - **Phase 4 — Arena + Replay** (F213): Multi-deck arena (AI vs AI with play-by-play), round-robin tournaments, action log viewer with timeline scrubber, game summary reports.
+  - **Phase 5 — Combat Keywords + Polish** (F215): 11 keyword abilities (flying, trample, first strike, deathtouch, lifelink, vigilance, menace, indestructible, hexproof, reach, double strike) with two-phase combat damage. Intermediate AI with threat assessment and smart blocking. Persistent game history with deck leaderboard. Card animations via framer-motion. Mobile responsive with touch-optimized controls.
 
 ## Quick Start
 

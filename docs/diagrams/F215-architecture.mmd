@@ -1,0 +1,19 @@
+graph TD
+    subgraph Backend["Backend (FastAPI + Pure Python)"]
+        KP["keywords.py<br/>parse_keywords()"] --> CI["CardInstance.keywords"]
+        CI --> DE["duel_engine.py<br/>resolve_combat v2"]
+        CI --> AI["ai_player.py<br/>Intermediate AI"]
+        DE --> AR["arena.py<br/>play-by-play + keywords"]
+        AR --> RP["replay.py<br/>keyword-enriched frames"]
+        GR["GameResultRow"] --> REPO["repository.py<br/>save / query / leaderboard"]
+        REPO --> API["duel.py router<br/>/history /leaderboard /stats"]
+    end
+
+    subgraph Frontend["Frontend (React SPA)"]
+        KB["KeywordBadges.tsx"] --> CT["CardToken.tsx"]
+        AC["AnimatedCard.tsx"] --> DP["DuelPage.tsx"]
+        AC --> AP["ArenaPage.tsx"]
+        LP["LeaderboardPage.tsx"] --> API
+        KB --> PBLG["PlayByPlayLog.tsx"]
+        KB --> RDP["ReplayDecisionPanel.tsx"]
+    end

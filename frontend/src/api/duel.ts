@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { apiGet, apiPost } from "./client";
+import { useApi } from "../hooks/useApi";
 import type { CardInstance, ActionRecord, AIDecision } from "./goldfishLive";
 
 // Re-export types used by duel components
@@ -263,4 +264,43 @@ export function useDuel() {
     concede,
     getState,
   };
+}
+
+// --- Leaderboard & History types ---
+
+export interface LeaderboardEntry {
+  rank: number;
+  deck_id: number | null;
+  deck_name: string;
+  wins: number;
+  losses: number;
+  win_rate: number;
+}
+
+export interface GameResult {
+  id: number;
+  game_type: string;
+  deck_a_name: string;
+  deck_b_name: string | null;
+  winner_idx: number | null;
+  kill_method: string | null;
+  total_turns: number;
+  difficulty: string;
+  played_at: string;
+}
+
+// --- Leaderboard & History hooks ---
+
+export function useLeaderboard(limit = 20) {
+  return useApi<LeaderboardEntry[]>(
+    (signal) => apiGet<LeaderboardEntry[]>(`${BASE}/leaderboard`, { limit: String(limit) }, { signal }),
+    [limit],
+  );
+}
+
+export function useGameHistory(limit = 20) {
+  return useApi<GameResult[]>(
+    (signal) => apiGet<GameResult[]>(`${BASE}/history`, { limit: String(limit) }, { signal }),
+    [limit],
+  );
 }

@@ -16,6 +16,7 @@ from src.decks.game_state import (
     Phase,
     Zone,
 )
+from src.decks.keywords import parse_keywords
 
 _MANA_SYMBOL_RE = re.compile(r"\{([^}]+)\}")
 _COLOR_PIPS = {"W", "U", "B", "R", "G"}
@@ -87,6 +88,7 @@ def build_deck(cards: list[dict], commander_name: str | None = None) -> list[Car
                 ),
                 card_data=card,
             )
+            ci.keywords = parse_keywords(card.get("oracle_text"), card.get("type_line"))
             instances.append(ci)
     return instances
 

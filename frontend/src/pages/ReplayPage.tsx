@@ -247,23 +247,23 @@ export function ReplayPage() {
   const playerFields = player0 ? splitBattlefield(player0) : null;
 
   return (
-    <div className="min-h-screen bg-gray-950 flex flex-col select-none">
+    <div className="min-h-screen bg-gray-950 flex flex-col select-none touch-manipulation">
       {/* Header */}
-      <div className="bg-gray-900/80 backdrop-blur border-b border-gray-700 px-4 py-2">
+      <div className="bg-gray-900/80 backdrop-blur border-b border-gray-700 px-2 sm:px-4 py-2">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => navigate(-1)}
-              className="text-gray-400 hover:text-white"
+              className="text-gray-400 hover:text-white flex-shrink-0"
               data-testid="replay-back"
             >
-              &#x2190; {t("replay.goBack")}
+              &#x2190; <span className="hidden sm:inline">{t("replay.goBack")}</span>
             </button>
-            <h1 className="text-white font-bold" data-testid="replay-title">
+            <h1 className="text-white font-bold text-sm sm:text-base truncate" data-testid="replay-title">
               {t("replay.title")}: {deckA} vs {deckB}
             </h1>
           </div>
-          <div className="flex items-center gap-3 text-sm">
+          <div className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm flex-shrink-0">
             {winnerName && (
               <span className="text-green-400" data-testid="replay-winner">
                 {t("replay.winner")}: {winnerName}
@@ -403,16 +403,21 @@ export function ReplayPage() {
         )}
       </div>
 
-      {/* Decision panel */}
-      <div className="px-4 py-2 border-t border-gray-800">
+      {/* Decision panel — collapsible on mobile */}
+      <details className="sm:open border-t border-gray-800" data-testid="decision-panel-details">
+        <summary className="sm:hidden px-4 py-2 text-xs text-gray-400 cursor-pointer">
+          {t("replay.decisionDetails")}
+        </summary>
+        <div className="px-2 sm:px-4 py-2">
         <ReplayDecisionPanel
           action={currentFrame?.action ?? null}
           aiDecision={currentFrame?.ai_decision ?? null}
         />
-      </div>
+        </div>
+      </details>
 
       {/* Controls bar */}
-      <div className="bg-gray-900/80 backdrop-blur border-t border-gray-700 px-4 py-3">
+      <div className="bg-gray-900/80 backdrop-blur border-t border-gray-700 px-2 sm:px-4 py-3">
         <ReplayControls
           currentFrame={currentFrameIdx}
           totalFrames={meta.total_frames}

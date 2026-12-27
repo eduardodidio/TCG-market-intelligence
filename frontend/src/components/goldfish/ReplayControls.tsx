@@ -30,7 +30,7 @@ export default function ReplayControls({
   const { t } = useTranslation();
 
   const btnClass =
-    "px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white rounded text-sm font-mono disabled:opacity-40 disabled:cursor-not-allowed";
+    "min-h-[44px] min-w-[44px] px-3 py-3 sm:py-1.5 bg-gray-700 hover:bg-gray-600 text-white rounded text-sm font-mono disabled:opacity-40 disabled:cursor-not-allowed";
 
   return (
     <div
@@ -56,7 +56,7 @@ export default function ReplayControls({
         &lt;
       </button>
       <button
-        className={`px-4 py-1.5 rounded text-sm font-bold ${
+        className={`min-h-[44px] px-4 py-3 sm:py-1.5 rounded text-sm font-bold ${
           isPlaying
             ? "bg-red-600 hover:bg-red-500 text-white"
             : "bg-green-600 hover:bg-green-500 text-white"

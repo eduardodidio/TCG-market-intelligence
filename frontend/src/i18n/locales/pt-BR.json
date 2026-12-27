@@ -59,7 +59,8 @@
     "deckEvaluator": "Avaliador de Deck",
     "news": "Noticias",
     "duel": "Arena de Duelo",
-    "arena": "Arena"
+    "arena": "Arena",
+    "leaderboard": "Ranking"
   },
   "arena": {
     "title": "Arena",
@@ -1717,6 +1718,22 @@
     "noGameState": "Sem estado de jogo",
     "pickDeck": "Escolher deck",
     "pickOpponentDeck": "Escolher Deck do Oponente"
+  },
+  "leaderboard": {
+    "pageTitle": "Ranking",
+    "deckRankings": "Ranking de Decks",
+    "recentGames": "Partidas Recentes",
+    "rank": "Pos.",
+    "deckName": "Nome do Deck",
+    "wins": "Vitorias",
+    "losses": "Derrotas",
+    "winRate": "Taxa de Vitoria",
+    "emptyTitle": "Nenhum ranking ainda",
+    "emptyDescription": "Nenhuma partida jogada ainda. Comece um duelo para construir seu ranking!",
+    "noGames": "Nenhuma partida recente",
+    "noGamesDescription": "Jogue um duelo ou execute um torneio para ver o historico aqui.",
+    "won": "venceu",
+    "turns": "turnos"
   },
   "replay": {
     "title": "Replay",

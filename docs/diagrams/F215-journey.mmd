@@ -1,0 +1,11 @@
+graph LR
+    A["Select Deck"] --> B["Start Duel"]
+    B --> C{"Combat Phase"}
+    C -->|"Flying creature"| D["Only flyers/reach block"]
+    C -->|"Trample"| E["Excess to player"]
+    C -->|"First Strike"| F["Two-phase damage"]
+    C -->|"Deathtouch"| G["1 damage = lethal"]
+    C --> H["Game Over"]
+    H --> I["Auto-save Result"]
+    I --> J["View Leaderboard"]
+    J --> K["Deck Rankings + History"]

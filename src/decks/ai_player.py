@@ -538,6 +538,9 @@ class AIPlayer:
         Returns mapping of attacker_id -> [blocker_id].
         Each blocker is used at most once.
         """
+        if self.difficulty == "intermediate":
+            return self._plan_blocks_intermediate(state, player_idx, attacker_ids)
+
         if not attacker_ids:
             return {}
 
@@ -611,12 +614,456 @@ class AIPlayer:
 
         return blocks
 
+    # -------------------------------------------------------------------
+    # Threat assessment (intermediate+)
+    # -------------------------------------------------------------------
+
+    def _evaluate_threat(self, card: CardInstance) -> int:
+        """Score a creature by threat level for intermediate AI."""
+        score = _creature_power(card) * 2 + _creature_toughness(card)
+        if card.is_commander:
+            score += 20
+        keyword_bonuses = {
+            "flying": 5,
+            "trample": 3,
+            "lifelink": 4,
+            "deathtouch": 6,
+            "first_strike": 3,
+            "double_strike": 8,
+            "indestructible": 10,
+        }
+        for kw, bonus in keyword_bonuses.items():
+            if kw in card.keywords:
+                score += bonus
+        return score
+
+    # -------------------------------------------------------------------
+    # Intermediate spell casting
+    # -------------------------------------------------------------------
+
+    def _choose_spells_intermediate(
+        self,
+        player: PlayerState,
+        total_mana: int,
+        opponent: PlayerState,
+    ) -> list[AIDecision]:
+        """Choose spells with intermediate heuristics.
+
+        - Hold instant-speed removal if opponent has threatening creatures
+        - Commander timing: wait if opponent has cards + mana (might have removal)
+        """
+        spells = [c for c in player.hand if not c.is_land]
+        if not spells:
+            return []
+
+        # Assess opponent threats
+        opp_creatures = [c for c in opponent.battlefield if _is_creature(c)]
+        max_opp_threat = max(
+            (self._evaluate_threat(c) for c in opp_creatures),
+            default=0,
+        )
+        opponent_has_mana = _available_mana(opponent) >= 2
+        opponent_has_cards = len(opponent.hand) > 0
+
+        # Score each spell
+        scored: list[tuple[CardInstance, int, str]] = []
+        for card in spells:
+            if card.cmc > total_mana:
+                continue
+
+            score = 0
+            reason_parts: list[str] = []
+
+            # Commander timing: don't cast into open mana + cards
+            if card.is_commander and opponent_has_mana and opponent_has_cards:
+                # Skip commander — opponent might have removal
+                reason_parts.append("Holding commander (opponent has cards + mana)")
+                continue
+
+            if card.is_commander:
+                score += 50
+                reason_parts.append("Commander")
+
+            # Hold instant-speed removal if opponent has big threats
+            if _is_removal(card) and _is_instant(card) and max_opp_threat >= 8:
+                # Hold removal for the right moment
+                reason_parts.append("Holding instant removal for threatening creature")
+                continue
+
+            # Cast removal on big threats (sorcery-speed or when needed)
+            if _is_removal(card) and max_opp_threat >= 8:
+                score += 90
+                reason_parts.append("Removal targeting high-threat creature")
+            elif _is_removal(card):
+                score += 60
+                reason_parts.append("Removal spell")
+
+            # Ramp is highest priority early game
+            if _is_ramp_card(card):
+                score += 80
+                reason_parts.append("Mana acceleration")
+            elif _is_creature(card):
+                power = _creature_power(card)
+                score += 30 + power * 5
+                reason_parts.append(f"Creature {power}P")
+            elif _is_enchantment(card):
+                score += 40
+                reason_parts.append("Enchantment")
+            elif not _is_removal(card):
+                score += 20
+                reason_parts.append(f"Utility (CMC {card.cmc})")
+
+            # Mana efficiency bonus
+            if card.cmc > 0 and total_mana > 0:
+                efficiency = card.cmc / total_mana
+                if efficiency > 0.5:
+                    score += 10
+                    reason_parts.append("Good mana usage")
+
+            scored.append((card, score, ", ".join(reason_parts)))
+
+        # Sort by score descending
+        scored.sort(key=lambda x: -x[1])
+
+        decisions = []
+        remaining_mana = total_mana
+
+        for card, score, reason in scored:
+            if card.cmc <= remaining_mana:
+                from_zone = "hand"
+                if card.is_commander and card in player.command_zone:
+                    from_zone = "command_zone"
+
+                decisions.append(
+                    AIDecision(
+                        action="cast",
+                        card_id=card.instance_id,
+                        card_name=card.name,
+                        target_zone=from_zone,
+                        reasoning=f"Cast {card.name} (CMC {card.cmc}): {reason}",
+                        priority=score,
+                    )
+                )
+                remaining_mana -= card.cmc
+
+        return decisions
+
+    # -------------------------------------------------------------------
+    # Intermediate attacks
+    # -------------------------------------------------------------------
+
+    def _plan_attacks_intermediate(
+        self,
+        player: PlayerState,
+        opponent: PlayerState,
+    ) -> list[AIDecision]:
+        """Plan attacks with intermediate heuristics.
+
+        - Don't attack into unfavorable trades
+        - Attack with evasion/trample/indestructible more aggressively
+        - Alpha strike when total power >= opponent life
+        """
+        decisions: list[AIDecision] = []
+        creatures = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+
+        if not creatures:
+            return decisions
+
+        opp_blockers = [c for c in opponent.battlefield if _is_creature(c) and not c.tapped]
+
+        # Alpha strike detection: if total attackable power >= opponent life
+        total_power = sum(_creature_power(c) for c in creatures)
+        if total_power >= opponent.life:
+            for creature in creatures:
+                power = _creature_power(creature)
+                if power > 0:
+                    decisions.append(
+                        AIDecision(
+                            action="attack",
+                            card_id=creature.instance_id,
+                            card_name=creature.name,
+                            reasoning=(
+                                f"Alpha strike with {creature.name} "
+                                f"({power}/{_creature_toughness(creature)}) — lethal on board"
+                            ),
+                            priority=power + 100,
+                        )
+                    )
+            return decisions
+
+        # Evaluate each creature individually
+        for creature in creatures:
+            power = _creature_power(creature)
+            toughness = _creature_toughness(creature)
+            if power <= 0:
+                continue
+
+            has_flying = "flying" in creature.keywords
+            has_trample = "trample" in creature.keywords
+            has_first_strike = "first_strike" in creature.keywords
+            has_double_strike = "double_strike" in creature.keywords
+            has_deathtouch = "deathtouch" in creature.keywords
+            has_indestructible = "indestructible" in creature.keywords
+
+            # Check if opponent has a blocker that kills us
+            can_be_killed = False
+            has_favorable_keyword = (
+                has_first_strike or has_double_strike or has_deathtouch or has_indestructible
+            )
+
+            # Flying: check if opponent has flyers or reach
+            if has_flying:
+                flying_or_reach_blockers = [
+                    b for b in opp_blockers if "flying" in b.keywords or "reach" in b.keywords
+                ]
+                if not flying_or_reach_blockers:
+                    # Unblockable by ground creatures
+                    decisions.append(
+                        AIDecision(
+                            action="attack",
+                            card_id=creature.instance_id,
+                            card_name=creature.name,
+                            reasoning=(
+                                f"Attack with {creature.name} — flying over ground blockers"
+                            ),
+                            priority=power + 10,
+                        )
+                    )
+                    continue
+                # Can be blocked by flyer/reach — check trade
+                relevant_blockers = flying_or_reach_blockers
+            else:
+                relevant_blockers = opp_blockers
+
+            # Check if any relevant blocker can kill our attacker
+            for blocker in relevant_blockers:
+                b_power = _creature_power(blocker)
+                # Blocker kills us if its power >= our toughness
+                blocker_kills_us = b_power >= toughness
+                # With deathtouch on blocker, any damage kills us
+                if "deathtouch" in blocker.keywords and b_power > 0:
+                    blocker_kills_us = True
+
+                if blocker_kills_us:
+                    can_be_killed = True
+                    break
+
+            if can_be_killed and not has_favorable_keyword:
+                # Trample: still attack if power significantly exceeds blocker toughness
+                if has_trample:
+                    min_blocker_toughness = min(_creature_toughness(b) for b in relevant_blockers)
+                    if power > min_blocker_toughness:
+                        decisions.append(
+                            AIDecision(
+                                action="attack",
+                                card_id=creature.instance_id,
+                                card_name=creature.name,
+                                reasoning=(
+                                    f"Attack with {creature.name} — trample damage goes through"
+                                ),
+                                priority=power + 5,
+                            )
+                        )
+                        continue
+                # Don't attack into unfavorable trade
+                continue
+
+            # Safe to attack or has favorable keywords
+            reason = f"Attack with {creature.name} ({power}/{toughness})"
+            if has_indestructible:
+                reason += " — indestructible"
+            elif has_first_strike or has_double_strike:
+                reason += " — first strike advantage"
+            elif has_deathtouch:
+                reason += " — deathtouch threat"
+
+            decisions.append(
+                AIDecision(
+                    action="attack",
+                    card_id=creature.instance_id,
+                    card_name=creature.name,
+                    reasoning=reason,
+                    priority=power,
+                )
+            )
+
+        return decisions
+
+    # -------------------------------------------------------------------
+    # Intermediate blocking
+    # -------------------------------------------------------------------
+
+    def _plan_blocks_intermediate(
+        self,
+        state: GameState,
+        player_idx: int,
+        attacker_ids: list[str],
+    ) -> dict[str, list[str]]:
+        """Decide how to block with intermediate heuristics.
+
+        - Use deathtouch blocker preferentially against big creatures
+        - Don't chump-block first_strike creature (blocker dies before dealing damage)
+        - Indestructible creatures always block (they survive)
+        - Double-block menace creatures (pick two cheapest blockers)
+        """
+        if not attacker_ids:
+            return {}
+
+        player = state.players[player_idx]
+        opponent_idx = 1 - player_idx
+        opponent = state.players[opponent_idx]
+
+        attackers: list[CardInstance] = []
+        for aid in attacker_ids:
+            card = next((c for c in opponent.battlefield if c.instance_id == aid), None)
+            if card:
+                attackers.append(card)
+
+        available_blockers = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+
+        blocks: dict[str, list[str]] = {}
+        used_blockers: set[str] = set()
+
+        # Sort attackers by threat descending
+        attackers.sort(key=lambda c: self._evaluate_threat(c), reverse=True)
+
+        total_attack_power = sum(_creature_power(a) for a in attackers)
+        lethal_incoming = total_attack_power >= player.life
+
+        for attacker in attackers:
+            a_power = _creature_power(attacker)
+            a_toughness = _creature_toughness(attacker)
+            attacker_has_first_strike = (
+                "first_strike" in attacker.keywords or "double_strike" in attacker.keywords
+            )
+            attacker_has_menace = "menace" in attacker.keywords
+
+            # Menace: need 2 blockers or none
+            if attacker_has_menace:
+                eligible = [
+                    b
+                    for b in available_blockers
+                    if b.instance_id not in used_blockers
+                    and not (b.is_commander and not lethal_incoming)
+                ]
+                # Flying check for menace attacker
+                if "flying" in attacker.keywords:
+                    eligible = [
+                        b for b in eligible if "flying" in b.keywords or "reach" in b.keywords
+                    ]
+                if len(eligible) >= 2:
+                    # Pick two cheapest by toughness
+                    eligible.sort(key=lambda b: _creature_toughness(b))
+                    chosen = eligible[:2]
+                    blocks[attacker.instance_id] = [b.instance_id for b in chosen]
+                    for b in chosen:
+                        used_blockers.add(b.instance_id)
+                continue
+
+            best_blocker: CardInstance | None = None
+            best_score = -1
+
+            for blocker in available_blockers:
+                if blocker.instance_id in used_blockers:
+                    continue
+
+                b_power = _creature_power(blocker)
+                b_toughness = _creature_toughness(blocker)
+
+                # Don't block with commander unless lethal
+                if blocker.is_commander and not lethal_incoming:
+                    continue
+
+                # Flying check: only flying/reach can block flyers
+                if "flying" in attacker.keywords:
+                    if not ("flying" in blocker.keywords or "reach" in blocker.keywords):
+                        continue
+
+                score = 0
+
+                # Indestructible creatures always block — they survive everything
+                if "indestructible" in blocker.keywords:
+                    score += 20
+
+                # Deathtouch blocker vs big creature — excellent trade
+                if "deathtouch" in blocker.keywords and a_toughness >= 4:
+                    score += 15
+
+                # Don't chump-block first_strike creature
+                # (blocker dies in first-strike step before dealing damage)
+                if attacker_has_first_strike and a_power >= b_toughness and b_power < a_toughness:
+                    # Blocker dies to first strike and can't even trade
+                    if "indestructible" not in blocker.keywords:
+                        continue
+
+                # Blocker survives
+                if b_toughness > a_power:
+                    score += 10
+
+                # Blocker can kill attacker
+                if b_power >= a_toughness or "deathtouch" in blocker.keywords:
+                    score += 8
+
+                # Prevent significant damage
+                if a_power >= 4:
+                    score += 5
+
+                if score == 0:
+                    continue
+
+                if score > best_score:
+                    best_score = score
+                    best_blocker = blocker
+
+            if best_blocker is not None:
+                blocks[attacker.instance_id] = [best_blocker.instance_id]
+                used_blockers.add(best_blocker.instance_id)
+
+        return blocks
+
+    # -------------------------------------------------------------------
+    # Intermediate full turn plan
+    # -------------------------------------------------------------------
+
+    def _plan_duel_turn_intermediate(
+        self,
+        state: GameState,
+        player_idx: int,
+    ) -> AITurnPlan:
+        """Plan a duel turn with intermediate heuristics."""
+        player = state.players[player_idx]
+        opponent_idx = 1 - player_idx
+        opponent = state.players[opponent_idx]
+        plan = AITurnPlan(turn=state.turn, phase=state.phase.value)
+
+        # 1. Play a land
+        land_decision = self._choose_land(player)
+        if land_decision:
+            plan.decisions.append(land_decision)
+
+        # 2. Cast spells (intermediate: opponent-aware)
+        mana = _available_mana(player) + (1 if land_decision else 0)
+        cast_decisions = self._choose_spells_intermediate(player, mana, opponent)
+        plan.decisions.extend(cast_decisions)
+
+        # 3. Combat (intermediate: evaluate trades)
+        attack_decisions = self._plan_attacks_intermediate(player, opponent)
+        plan.decisions.extend(attack_decisions)
+
+        return plan
+
+    # -------------------------------------------------------------------
+    # Duel-mode turn planning
+    # -------------------------------------------------------------------
+
     def plan_duel_turn(
         self,
         state: GameState,
         player_idx: int,
     ) -> AITurnPlan:
-        """Plan a duel turn. For basic difficulty, delegates to plan_turn()."""
+        """Plan a duel turn. Branches on difficulty level."""
+        if self.difficulty == "intermediate":
+            return self._plan_duel_turn_intermediate(state, player_idx)
         return self.plan_turn(state, player_idx)
 
     def execute_duel_turn(
@@ -677,7 +1124,7 @@ class AIPlayer:
                             card_name=cmd.name,
                             target_zone="command_zone",
                             reasoning=(
-                                f"Cast commander {cmd.name} (CMC {cmd.cmc})" " from command zone"
+                                f"Cast commander {cmd.name} (CMC {cmd.cmc}) from command zone"
                             ),
                             priority=90,
                         )

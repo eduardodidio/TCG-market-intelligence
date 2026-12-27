@@ -46,7 +46,7 @@ export default function DuelControls({
 
   return (
     <div
-      className="bg-gray-900/80 backdrop-blur border-t border-gray-700 px-4 py-2 flex items-center justify-between gap-2"
+      className="bg-gray-900/80 backdrop-blur border-t border-gray-700 px-2 sm:px-4 py-2 flex items-center justify-between gap-2 fixed bottom-0 left-0 right-0 sm:relative z-40"
       data-testid="duel-controls"
     >
       {/* Turn indicator */}
@@ -88,7 +88,7 @@ export default function DuelControls({
           <button
             onClick={onResolveCombat}
             disabled={!isYourTurn || gameOver || aiRunning}
-            className="px-3 py-1.5 text-sm font-medium rounded-lg bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="min-h-[44px] min-w-[44px] px-3 py-2 sm:py-1.5 text-sm font-medium rounded-lg bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             data-testid="resolve-combat-btn"
           >
             {t("duel.resolveCombat")}
@@ -98,31 +98,34 @@ export default function DuelControls({
         <button
           onClick={onAttackAll}
           disabled={!isYourTurn || gameOver || aiRunning}
-          className="px-3 py-1.5 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="min-h-[44px] min-w-[44px] px-3 py-2 sm:py-1.5 text-sm font-medium rounded-lg bg-red-600 hover:bg-red-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           title="A"
           data-testid="attack-all-btn"
         >
           {t("duel.attackAll")}
+          <span className="hidden sm:inline text-xs opacity-60 ml-1" data-testid="shortcut-hint">(A)</span>
         </button>
 
         <button
           onClick={onEndTurn}
           disabled={!isYourTurn || gameOver || aiRunning}
-          className="px-3 py-1.5 text-sm font-medium rounded-lg bg-green-600 hover:bg-green-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="min-h-[44px] min-w-[44px] px-3 py-2 sm:py-1.5 text-sm font-medium rounded-lg bg-green-600 hover:bg-green-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           title="E"
           data-testid="end-turn-btn"
         >
           {aiRunning ? t("duel.aiThinking") : t("duel.endTurn")}
+          <span className="hidden sm:inline text-xs opacity-60 ml-1" data-testid="shortcut-hint">(E)</span>
         </button>
 
         <button
           onClick={onConcede}
           disabled={gameOver}
-          className="px-3 py-1.5 text-sm font-medium rounded-lg bg-gray-600 hover:bg-gray-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="min-h-[44px] min-w-[44px] px-3 py-2 sm:py-1.5 text-sm font-medium rounded-lg bg-gray-600 hover:bg-gray-500 text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           title="C"
           data-testid="concede-btn"
         >
           {t("duel.concede")}
+          <span className="hidden sm:inline text-xs opacity-60 ml-1" data-testid="shortcut-hint">(C)</span>
         </button>
       </div>
     </div>

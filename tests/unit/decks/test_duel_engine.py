@@ -66,6 +66,7 @@ def _place_creature_on_battlefield(
     power: int = 3,
     toughness: int = 3,
     is_commander: bool = False,
+    keywords: set[str] | None = None,
 ) -> CardInstance:
     """Helper: put a creature directly on a player's battlefield."""
     card = CardInstance(
@@ -74,6 +75,7 @@ def _place_creature_on_battlefield(
         power=str(power),
         toughness=str(toughness),
         is_commander=is_commander,
+        keywords=keywords or set(),
     )
     state.game.players[player_idx].battlefield.append(card)
     return card
@@ -250,15 +252,18 @@ class TestDeclareBlockers:
         with pytest.raises(ValueError, match="tapped"):
             declare_blockers(duel, {attacker.instance_id: [blocker.instance_id]})
 
-    def test_double_block_rejected_v1(self):
+    def test_multiple_blockers_allowed(self):
+        """Multiple blockers per attacker are now allowed (needed for menace)."""
         duel = initialize_duel(_make_deck(), _make_deck(), rng=random.Random(42))
         attacker = _place_creature_on_battlefield(duel, 0, "Atk")
         b1 = _place_creature_on_battlefield(duel, 1, "Blk1")
         b2 = _place_creature_on_battlefield(duel, 1, "Blk2")
 
         declare_attackers(duel, [attacker.instance_id])
-        with pytest.raises(ValueError, match="only one blocker"):
-            declare_blockers(duel, {attacker.instance_id: [b1.instance_id, b2.instance_id]})
+        declare_blockers(duel, {attacker.instance_id: [b1.instance_id, b2.instance_id]})
+
+        assert duel.combat is not None
+        assert len(duel.combat.blockers[attacker.instance_id]) == 2
 
 
 # ---------------------------------------------------------------------------
@@ -454,3 +459,123 @@ class TestFullGameSimulation:
         assert duel.game.active_player == 1
         # Hand size stays the same (no card drawn)
         # No crash is the key assertion
+
+
+# ---------------------------------------------------------------------------
+# Keyword integration tests (full duel flow)
+# ---------------------------------------------------------------------------
+
+
+class TestKeywordIntegrationFlows:
+    """End-to-end duel flows exercising keyword mechanics."""
+
+    def test_flying_creature_full_duel_flow(self):
+        """Flying creature: ground blocker rejected, flyer blocker accepted, resolve."""
+        duel = initialize_duel(_make_deck(), _make_deck(), rng=random.Random(42))
+        flyer = _place_creature_on_battlefield(duel, 0, "Eagle", 3, 3, keywords={"flying"})
+        ground = _place_creature_on_battlefield(duel, 1, "Bear", 2, 4)
+        sky_blocker = _place_creature_on_battlefield(duel, 1, "Hawk", 2, 2, keywords={"flying"})
+
+        declare_attackers(duel, [flyer.instance_id])
+
+        # Ground creature cannot block flyer
+        with pytest.raises(ValueError, match="cannot block flying"):
+            declare_blockers(duel, {flyer.instance_id: [ground.instance_id]})
+
+        # Reset combat state for valid block attempt
+        duel.combat.blockers = {}
+        duel.game.phase = Phase.COMBAT_ATTACKERS
+
+        # Flying blocker can block flyer
+        declare_blockers(duel, {flyer.instance_id: [sky_blocker.instance_id]})
+        resolve_combat(duel)
+
+        # Both 3/3 and 2/2 trade: flyer survives (3>2), hawk dies (3>=2)
+        assert any(c.instance_id == sky_blocker.instance_id for c in duel.game.players[1].graveyard)
+        assert any(c.instance_id == flyer.instance_id for c in duel.game.players[0].battlefield)
+        # No damage to player (blocked)
+        assert duel.game.players[1].life == 40
+
+    def test_vigilance_creature_attacks_and_stays_untapped(self):
+        """Vigilance creature attacks, deals damage, remains untapped for next turn."""
+        duel = initialize_duel(_make_deck(), _make_deck(), rng=random.Random(42))
+        knight = _place_creature_on_battlefield(duel, 0, "Knight", 4, 4, keywords={"vigilance"})
+
+        declare_attackers(duel, [knight.instance_id])
+        assert not knight.tapped  # Vigilance: not tapped
+
+        declare_blockers(duel, {})
+        resolve_combat(duel)
+
+        assert duel.game.players[1].life == 40 - 4
+        assert not knight.tapped  # Still untapped after combat
+
+        # Advance to opponent's turn and back
+        advance_turn(duel)
+        advance_turn(duel)
+        # Knight should still be untapped and ready to attack again
+        assert not knight.tapped
+
+    def test_menace_rejects_single_blocker_accepts_two(self):
+        """Menace creature: single blocker rejected, two blockers accepted and combat resolved."""
+        duel = initialize_duel(_make_deck(), _make_deck(), rng=random.Random(42))
+        menace = _place_creature_on_battlefield(duel, 0, "Rogue", 4, 4, keywords={"menace"})
+        b1 = _place_creature_on_battlefield(duel, 1, "Guard1", 2, 2)
+        b2 = _place_creature_on_battlefield(duel, 1, "Guard2", 2, 2)
+
+        declare_attackers(duel, [menace.instance_id])
+
+        # Single blocker rejected
+        with pytest.raises(ValueError, match="menace"):
+            declare_blockers(duel, {menace.instance_id: [b1.instance_id]})
+
+        # Reset for valid double-block
+        duel.combat.blockers = {}
+        duel.game.phase = Phase.COMBAT_ATTACKERS
+
+        # Two blockers accepted
+        declare_blockers(duel, {menace.instance_id: [b1.instance_id, b2.instance_id]})
+        resolve_combat(duel)
+
+        # Both 2/2 blockers die (4 power distributes lethal to each)
+        assert any(c.instance_id == b1.instance_id for c in duel.game.players[1].graveyard)
+        assert any(c.instance_id == b2.instance_id for c in duel.game.players[1].graveyard)
+        # Menace creature survives: engine checks each blocker's damage individually
+        # (2 < 4 toughness per blocker, so not lethal from either alone)
+        assert any(c.instance_id == menace.instance_id for c in duel.game.players[0].battlefield)
+        # No damage to player (blocked)
+        assert duel.game.players[1].life == 40
+
+    def test_full_combat_with_mixed_keywords(self):
+        """Multiple creatures with different keywords in a single combat."""
+        duel = initialize_duel(_make_deck(), _make_deck(), rng=random.Random(42))
+        flyer = _place_creature_on_battlefield(duel, 0, "Eagle", 2, 2, keywords={"flying"})
+        trampler = _place_creature_on_battlefield(duel, 0, "Rhino", 5, 5, keywords={"trample"})
+        blocker = _place_creature_on_battlefield(duel, 1, "Wall", 1, 2)
+
+        declare_attackers(duel, [flyer.instance_id, trampler.instance_id])
+        # Block the trampler only (can't block flyer without flying/reach)
+        declare_blockers(duel, {trampler.instance_id: [blocker.instance_id]})
+        resolve_combat(duel)
+
+        # Flyer: 2 damage unblocked to player
+        # Trampler: 5 power - 2 toughness = 3 trample to player
+        assert duel.game.players[1].life == 40 - 2 - 3  # 35
+        assert any(c.instance_id == blocker.instance_id for c in duel.game.players[1].graveyard)
+
+    def test_lifelink_creature_heals_then_check_win_condition(self):
+        """Lifelink attack heals controller; verify win condition not triggered at positive life."""
+        duel = initialize_duel(_make_deck(), _make_deck(), rng=random.Random(42))
+        angel = _place_creature_on_battlefield(duel, 0, "Angel", 5, 5, keywords={"lifelink"})
+        duel.game.players[0].life = 3  # Low life
+
+        declare_attackers(duel, [angel.instance_id])
+        declare_blockers(duel, {})
+        resolve_combat(duel)
+
+        # Controller gains 5 life (3 + 5 = 8)
+        assert duel.game.players[0].life == 8
+        # Defender takes 5 (40 - 5 = 35)
+        assert duel.game.players[1].life == 35
+        # No game over
+        assert not duel.game_over

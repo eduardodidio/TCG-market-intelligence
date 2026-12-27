@@ -1,10 +1,16 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { motion } from "framer-motion";
 import { useArena } from "../api/arena";
 import type { AIvsAIResult, TournamentResult } from "../api/arena";
 import DeckSelector from "../components/goldfish/DeckSelector";
 import PlayByPlayLog from "../components/goldfish/PlayByPlayLog";
 import TournamentResults from "../components/goldfish/TournamentResults";
+
+const prefersReducedMotion =
+  typeof window !== "undefined"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
 
 type Tab = "duel" | "tournament";
 
@@ -143,12 +149,19 @@ export default function ArenaPage() {
             <div className="text-xs text-gray-400 uppercase tracking-wider mb-1">
               {t("arena.winner")}
             </div>
-            <div
+            <motion.div
               className="text-2xl font-bold text-amber-400"
               data-testid="duel-winner"
+              initial={prefersReducedMotion ? false : { scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { type: "spring", stiffness: 260, damping: 20 }
+              }
             >
               {duelResult.winner_deck}
-            </div>
+            </motion.div>
           </div>
 
           {/* Stats row */}
@@ -187,9 +200,24 @@ export default function ArenaPage() {
                 ({duelResult.play_by_play.length})
               </button>
               {showPlayByPlay && (
-                <div className="mt-3">
+                <motion.div
+                  className="mt-3 w-full lg:w-2/3"
+                  initial={prefersReducedMotion ? false : "hidden"}
+                  animate="visible"
+                  variants={
+                    prefersReducedMotion
+                      ? undefined
+                      : {
+                          hidden: {},
+                          visible: {
+                            transition: { staggerChildren: 0.05 },
+                          },
+                        }
+                  }
+                  data-testid="play-by-play-animated"
+                >
                   <PlayByPlayLog entries={duelResult.play_by_play} />
-                </div>
+                </motion.div>
               )}
             </div>
           )}
@@ -198,13 +226,15 @@ export default function ArenaPage() {
 
       {/* Deck selector modal */}
       {showDuelSelector && (
-        <DeckSelector
-          mode="dual"
-          onSelect={() => {}}
-          onSelectMultiple={handleDuelDecksSelected}
-          onImportText={() => {}}
-          onClose={() => setShowDuelSelector(false)}
-        />
+        <div className="max-h-[80vh] overflow-y-auto sm:max-h-none sm:overflow-visible" data-testid="deck-selector-wrapper">
+          <DeckSelector
+            mode="dual"
+            onSelect={() => {}}
+            onSelectMultiple={handleDuelDecksSelected}
+            onImportText={() => {}}
+            onClose={() => setShowDuelSelector(false)}
+          />
+        </div>
       )}
     </div>
   );
@@ -295,19 +325,21 @@ export default function ArenaPage() {
 
       {/* Deck selector modal */}
       {showTournamentSelector && (
-        <DeckSelector
-          mode="arena"
-          onSelect={() => {}}
-          onSelectMultiple={handleTournamentDecksSelected}
-          onImportText={() => {}}
-          onClose={() => setShowTournamentSelector(false)}
-        />
+        <div className="max-h-[80vh] overflow-y-auto sm:max-h-none sm:overflow-visible" data-testid="tournament-deck-selector-wrapper">
+          <DeckSelector
+            mode="arena"
+            onSelect={() => {}}
+            onSelectMultiple={handleTournamentDecksSelected}
+            onImportText={() => {}}
+            onClose={() => setShowTournamentSelector(false)}
+          />
+        </div>
       )}
     </div>
   );
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-5xl mx-auto px-2 sm:px-0">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
         {t("arena.title")}
       </h1>

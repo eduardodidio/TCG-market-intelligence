@@ -71,6 +71,7 @@ const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
   { to: "/decks/ranking", labelKey: "nav.topDecks", requiresAuth: true, icon: ICONS.star },
   { to: "/duel", labelKey: "nav.duel", requiresAuth: true, icon: ICONS.swords },
   { to: "/arena", labelKey: "nav.arena", requiresAuth: true, icon: ICONS.trophy },
+  { to: "/goldfish/leaderboard", labelKey: "nav.leaderboard", requiresAuth: true, icon: ICONS.chartBar },
   { to: "/settings", labelKey: "nav.settings", requiresAuth: true, icon: ICONS.cog },
   { to: "/admin", labelKey: "nav.admin", requiresAuth: true, requiresAdmin: true, icon: ICONS.shield },
 ];

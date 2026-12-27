@@ -492,3 +492,39 @@ Recomendacao: **Hibrida**
 - **Frontend** renderiza acoes da IA recebidas via API
 
 Isso permite goldfish instantaneo (tudo local) + IA server-side (escalavel).
+
+---
+
+### FASE 5 — Combat Keywords + Polish + Persistence + Advanced AI
+> Status: SHIPPED | 2026-12-27 | F215
+
+**Wave 12: Keyword Engine + Data Pipeline**
+- T01: Keyword parser (src/decks/keywords.py) — extracts 16 combat keywords from oracle_text
+- T02: GameResultRow model + repository methods (save, query, leaderboard)
+
+**Wave 13: Keyword-Aware Combat**
+- T03: resolve_combat() rewrite — flying/reach, trample, first/double strike, deathtouch, lifelink, vigilance, menace, indestructible. Two-phase damage (first strike then regular).
+
+**Wave 14: Advanced AI + Persistence + Frontend**
+- T04: Intermediate AI — threat assessment, hold removal, smart attacks/blocks, keyword-aware
+- T05: Game history API (GET /history, /leaderboard, /deck/{id}/stats) + auto-save hooks
+- T08: KeywordBadges component — colored pills on card tokens
+
+**Wave 15: Animations + Leaderboard**
+- T06: framer-motion AnimatedCard (enter/exit/tap/attack springs, reduced-motion)
+- T07: LeaderboardPage (deck rankings + recent games, i18n en/pt-BR)
+
+**Wave 16: Polish + Integration**
+- T09: Mobile responsive (touch targets 44px, collapsible opponent, fixed controls)
+- T10: Keywords in play-by-play + combat logs + replay panels
+
+---
+
+### Fase 5 (Keywords + Polish) — Acceptance Criteria
+- [x] 11 keyword abilities affect combat resolution
+- [x] AI uses intermediate difficulty with keyword-aware decisions
+- [x] Game results persist to DB, queryable via API
+- [x] Deck leaderboard shows win rates
+- [x] Card animations (framer-motion) on duel/arena pages
+- [x] Mobile responsive with 44px touch targets
+- [x] Keywords shown on card tokens and in play-by-play

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useDuel } from "../api/duel";
 import type { AIDecision, CardInstance } from "../api/duel";
 import CardToken from "../components/goldfish/CardToken";
+import AnimatedCard, { AnimatePresence } from "../components/goldfish/AnimatedCard";
 import PlaymatZone from "../components/goldfish/PlaymatZone";
 import DeckSelector from "../components/goldfish/DeckSelector";
 import ActionLog from "../components/goldfish/ActionLog";
@@ -245,11 +246,12 @@ export default function DuelPage() {
   const others = player.battlefield.filter(
     (c) => !c.is_land && !c.type_line?.match(/creature/i),
   );
+  const attackerIds = new Set(state.combat?.attackers ?? []);
 
   return (
-    <div className="min-h-screen bg-gray-950 flex flex-col select-none">
+    <div className="min-h-screen bg-gray-950 flex flex-col select-none touch-manipulation">
       {/* Header */}
-      <div className="bg-gray-900/80 backdrop-blur border-b border-gray-700 px-4 py-2 flex items-center justify-between">
+      <div className="bg-gray-900/80 backdrop-blur border-b border-gray-700 px-2 sm:px-4 py-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => {
@@ -292,9 +294,9 @@ export default function DuelPage() {
       </div>
 
       {/* Main playmat area */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex flex-col sm:flex-row overflow-hidden">
         {/* Playmat */}
-        <div className="flex-1 flex flex-col p-3 gap-2 overflow-y-auto">
+        <div className="flex-1 flex flex-col p-2 sm:p-3 gap-2 overflow-y-auto pb-24 sm:pb-3">
           {/* Opponent board (top) */}
           <OpponentBoard player={opponent} playerName={playerNames[1]} />
 
@@ -328,14 +330,20 @@ export default function DuelPage() {
               count={player.command_zone.length}
               compact
             >
-              {player.command_zone.map((card) => (
-                <CardToken
-                  key={card.instance_id}
-                  card={card}
-                  size="md"
-                  onClick={(c) => handleCardClick(c, "command_zone")}
-                />
-              ))}
+              <AnimatePresence>
+                {player.command_zone.map((card) => (
+                  <AnimatedCard
+                    key={card.instance_id}
+                    layoutId={`card-${card.instance_id}`}
+                  >
+                    <CardToken
+                      card={card}
+                      size="md"
+                      onClick={(c) => handleCardClick(c, "command_zone")}
+                    />
+                  </AnimatedCard>
+                ))}
+              </AnimatePresence>
             </PlaymatZone>
           )}
 
@@ -353,15 +361,23 @@ export default function DuelPage() {
                   <span className="text-[9px] text-gray-500 uppercase">
                     {t("duel.creatures")}
                   </span>
-                  <div className="flex flex-wrap gap-1 mt-0.5">
-                    {creatures.map((card) => (
-                      <CardToken
-                        key={card.instance_id}
-                        card={card}
-                        size="md"
-                        onClick={(c) => handleCardClick(c, "battlefield")}
-                      />
-                    ))}
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-1 mt-0.5">
+                    <AnimatePresence>
+                      {creatures.map((card) => (
+                        <AnimatedCard
+                          key={card.instance_id}
+                          layoutId={`card-${card.instance_id}`}
+                          tapped={card.tapped}
+                          attacking={attackerIds.has(card.instance_id)}
+                        >
+                          <CardToken
+                            card={card}
+                            size="md"
+                            onClick={(c) => handleCardClick(c, "battlefield")}
+                          />
+                        </AnimatedCard>
+                      ))}
+                    </AnimatePresence>
                   </div>
                 </div>
               )}
@@ -370,15 +386,22 @@ export default function DuelPage() {
                   <span className="text-[9px] text-gray-500 uppercase">
                     {t("duel.other")}
                   </span>
-                  <div className="flex flex-wrap gap-1 mt-0.5">
-                    {others.map((card) => (
-                      <CardToken
-                        key={card.instance_id}
-                        card={card}
-                        size="md"
-                        onClick={(c) => handleCardClick(c, "battlefield")}
-                      />
-                    ))}
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-1 mt-0.5">
+                    <AnimatePresence>
+                      {others.map((card) => (
+                        <AnimatedCard
+                          key={card.instance_id}
+                          layoutId={`card-${card.instance_id}`}
+                          tapped={card.tapped}
+                        >
+                          <CardToken
+                            card={card}
+                            size="md"
+                            onClick={(c) => handleCardClick(c, "battlefield")}
+                          />
+                        </AnimatedCard>
+                      ))}
+                    </AnimatePresence>
                   </div>
                 </div>
               )}
@@ -387,15 +410,22 @@ export default function DuelPage() {
                   <span className="text-[9px] text-gray-500 uppercase">
                     {t("duel.lands")}
                   </span>
-                  <div className="flex flex-wrap gap-0.5 mt-0.5">
-                    {lands.map((card) => (
-                      <CardToken
-                        key={card.instance_id}
-                        card={card}
-                        size="sm"
-                        onClick={(c) => handleCardClick(c, "battlefield")}
-                      />
-                    ))}
+                  <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-0.5 mt-0.5">
+                    <AnimatePresence>
+                      {lands.map((card) => (
+                        <AnimatedCard
+                          key={card.instance_id}
+                          layoutId={`card-${card.instance_id}`}
+                          tapped={card.tapped}
+                        >
+                          <CardToken
+                            card={card}
+                            size="sm"
+                            onClick={(c) => handleCardClick(c, "battlefield")}
+                          />
+                        </AnimatedCard>
+                      ))}
+                    </AnimatePresence>
                   </div>
                 </div>
               )}
@@ -410,22 +440,28 @@ export default function DuelPage() {
             count={player.hand?.length ?? 0}
             className="bg-gray-900/60"
           >
-            <div className="flex gap-1 overflow-x-auto pb-1 justify-center">
-              {(player.hand ?? []).map((card) => (
-                <CardToken
-                  key={card.instance_id}
-                  card={card}
-                  size="lg"
-                  onClick={(c) => handleCardClick(c, "hand")}
-                />
-              ))}
+            <div className="flex gap-1 overflow-x-auto pb-1 justify-start sm:justify-center touch-pan-x" data-testid="hand-zone">
+              <AnimatePresence>
+                {(player.hand ?? []).map((card) => (
+                  <AnimatedCard
+                    key={card.instance_id}
+                    layoutId={`card-${card.instance_id}`}
+                  >
+                    <CardToken
+                      card={card}
+                      size="lg"
+                      onClick={(c) => handleCardClick(c, "hand")}
+                    />
+                  </AnimatedCard>
+                ))}
+              </AnimatePresence>
             </div>
           </PlaymatZone>
         </div>
 
         {/* AI Audit sidebar */}
         {showAudit && (
-          <div className="w-72 border-l border-purple-800/50 p-2 flex-shrink-0 overflow-y-auto bg-gray-900/50">
+          <div className="hidden sm:block w-72 border-l border-purple-800/50 p-2 flex-shrink-0 overflow-y-auto bg-gray-900/50">
             <DuelAuditPanel
               entries={auditEntries}
               onClear={() => setAuditEntries([])}
@@ -435,7 +471,7 @@ export default function DuelPage() {
 
         {/* Action Log sidebar */}
         {showLog && (
-          <div className="w-64 border-l border-gray-700 p-2 flex-shrink-0">
+          <div className="hidden sm:block w-64 border-l border-gray-700 p-2 flex-shrink-0">
             <ActionLog
               actions={state.action_log}
               currentTurn={state.turn}

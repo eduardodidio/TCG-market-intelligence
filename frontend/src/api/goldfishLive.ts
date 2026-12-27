@@ -16,6 +16,7 @@ export interface CardInstance {
   face_down: boolean;
   counters: Record<string, number>;
   attached_to: string | null;
+  keywords?: string[];
 }
 
 export interface PlayerState {

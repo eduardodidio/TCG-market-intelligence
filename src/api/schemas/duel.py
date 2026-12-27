@@ -200,3 +200,38 @@ class GameSummarySchema(BaseModel):
 
 class GameSummaryResponse(BaseModel):
     summary: GameSummarySchema
+
+
+# ---------------------------------------------------------------------------
+# Game history / leaderboard schemas (T05)
+# ---------------------------------------------------------------------------
+
+
+class GameResultSchema(BaseModel):
+    id: int
+    game_type: str
+    deck_a_name: str
+    deck_b_name: str | None = None
+    winner_idx: int | None = None
+    kill_method: str | None = None
+    total_turns: int
+    difficulty: str
+    played_at: str
+
+
+class DeckStatsSchema(BaseModel):
+    deck_id: int | None = None
+    deck_name: str
+    wins: int
+    losses: int
+    win_rate: float
+    games_played: int
+
+
+class LeaderboardEntrySchema(BaseModel):
+    rank: int
+    deck_id: int | None = None
+    deck_name: str
+    wins: int
+    losses: int
+    win_rate: float

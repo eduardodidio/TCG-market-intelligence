@@ -80,19 +80,33 @@ def run_ai_duel(
         # AI plans and executes main phase (land + spells)
         decisions = ai.execute_duel_turn(duel.game, active_idx)
 
+        decision_dicts: list[dict] = []
+        for d in decisions:
+            decision_dict: dict = {
+                "action": d.action,
+                "card_id": d.card_id,
+                "card_name": d.card_name,
+                "reasoning": d.reasoning,
+            }
+            # Include keywords for attack decisions so play-by-play can show them
+            if d.action == "attack" and d.card_id:
+                card = next(
+                    (
+                        c
+                        for c in duel.game.players[active_idx].battlefield
+                        if c.instance_id == d.card_id
+                    ),
+                    None,
+                )
+                if card and card.keywords:
+                    decision_dict["keywords"] = sorted(card.keywords)
+            decision_dicts.append(decision_dict)
+
         turn_plans.append(
             {
                 "turn": current_turn,
                 "player": active_idx,
-                "decisions": [
-                    {
-                        "action": d.action,
-                        "card_id": d.card_id,
-                        "card_name": d.card_name,
-                        "reasoning": d.reasoning,
-                    }
-                    for d in decisions
-                ],
+                "decisions": decision_dicts,
             }
         )
 
@@ -235,7 +249,11 @@ def generate_play_by_play(
             elif action == "cast" and card_name:
                 casts.append(f"Cast {card_name}")
             elif action == "attack" and card_name:
-                attacks.append(card_name)
+                kws = d.get("keywords", []) if isinstance(d, dict) else []
+                if kws:
+                    attacks.append(f"{card_name} ({', '.join(kws)})")
+                else:
+                    attacks.append(card_name)
 
         parts: list[str] = []
         parts.extend(lands)

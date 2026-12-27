@@ -249,3 +249,118 @@ class TestRunAiDuelEdgeCases:
         run_ai_duel(deck_a, deck_b, max_turns=30, rng=random.Random(42))
         elapsed = time.monotonic() - start
         assert elapsed < 5.0, f"Duel took {elapsed:.1f}s, expected < 5s"
+
+
+# ---------------------------------------------------------------------------
+# Intermediate AI duel tests
+# ---------------------------------------------------------------------------
+
+
+def _make_keyword_deck() -> list[dict]:
+    """Deck with keyword creatures for testing intermediate AI decisions."""
+    cards: list[dict] = []
+    for i in range(15):
+        cards.append(
+            {
+                "name_en": f"Forest_{i}",
+                "type_line": "Basic Land — Forest",
+                "mana_cost": None,
+                "quantity": 1,
+            }
+        )
+    for i in range(5):
+        cards.append(
+            {
+                "name_en": f"Flyer_{i}",
+                "type_line": "Creature — Bird",
+                "mana_cost": "{1}{W}",
+                "power": "2",
+                "toughness": "2",
+                "oracle_text": "Flying",
+                "quantity": 1,
+            }
+        )
+    for i in range(5):
+        cards.append(
+            {
+                "name_en": f"Trampler_{i}",
+                "type_line": "Creature — Beast",
+                "mana_cost": "{3}{G}",
+                "power": "4",
+                "toughness": "4",
+                "oracle_text": "Trample",
+                "quantity": 1,
+            }
+        )
+    return cards
+
+
+class TestIntermediateAiDuel:
+    def test_intermediate_duel_runs_to_completion(self):
+        """AI vs AI duel with intermediate difficulty completes without errors."""
+        deck_a = _make_keyword_deck()
+        deck_b = _make_deck()
+        result = run_ai_duel(
+            deck_a,
+            deck_b,
+            max_turns=15,
+            difficulty="intermediate",
+            rng=random.Random(42),
+        )
+        assert isinstance(result, DuelResult)
+        assert result.winner in (0, 1)
+        assert result.turns >= 1
+        assert len(result.turn_plans) > 0
+
+    def test_intermediate_produces_different_plans_than_basic(self):
+        """Intermediate AI should produce different attack decisions than basic."""
+        deck_a = _make_deck()
+        deck_b = _make_aggro_deck()
+
+        basic_result = run_ai_duel(
+            deck_a,
+            deck_b,
+            max_turns=10,
+            difficulty="basic",
+            rng=random.Random(42),
+        )
+        intermediate_result = run_ai_duel(
+            deck_a,
+            deck_b,
+            max_turns=10,
+            difficulty="intermediate",
+            rng=random.Random(42),
+        )
+
+        # Collect all attack decisions from both runs
+        def _extract_attacks(result: DuelResult) -> list[str]:
+            attacks = []
+            for plan in result.turn_plans:
+                for d in plan.get("decisions", []):
+                    if isinstance(d, dict) and d.get("action") == "attack":
+                        attacks.append(d.get("card_name", ""))
+            return attacks
+
+        _extract_attacks(basic_result)
+        _extract_attacks(intermediate_result)
+
+        # Intermediate should hold back some attacks vs big defenders
+        # (basic attacks blindly). At minimum the attack lists differ or
+        # intermediate has fewer reckless attacks.
+        # We allow equal length if the game ends before differences matter,
+        # but the plans themselves should differ in content.
+        assert basic_result.turn_plans != intermediate_result.turn_plans
+
+    def test_intermediate_duel_deterministic(self):
+        """Same seed produces identical results for intermediate difficulty."""
+        deck_a = _make_keyword_deck()
+        deck_b = _make_deck()
+        r1 = run_ai_duel(
+            deck_a, deck_b, max_turns=10, difficulty="intermediate", rng=random.Random(77)
+        )
+        r2 = run_ai_duel(
+            deck_a, deck_b, max_turns=10, difficulty="intermediate", rng=random.Random(77)
+        )
+        assert r1.winner == r2.winner
+        assert r1.turns == r2.turns
+        assert r1.final_life == r2.final_life

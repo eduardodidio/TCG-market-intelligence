@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import KeywordBadges from "./KeywordBadges";
 
 interface ReplayDecisionPanelProps {
   action: Record<string, unknown> | null;
@@ -30,6 +31,8 @@ export default function ReplayDecisionPanel({
 
   const aiReasoning = (aiDecision?.reasoning as string) ?? null;
   const aiAction = (aiDecision?.action as string) ?? null;
+  const aiKeywords = (aiDecision?.keywords as string[]) ?? null;
+  const aiCardName = (aiDecision?.card_name as string) ?? null;
 
   const borderColor = getActionColor(actionType);
 
@@ -70,6 +73,14 @@ export default function ReplayDecisionPanel({
           <span className="text-[10px] uppercase tracking-wider text-purple-400 font-semibold">
             {t("replay.aiDecision")}
           </span>
+          {aiCardName && (
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="text-xs text-amber-400">{aiCardName}</span>
+              {aiKeywords && aiKeywords.length > 0 && (
+                <KeywordBadges keywords={aiKeywords} />
+              )}
+            </div>
+          )}
           <p className="text-sm text-purple-200 mt-0.5">
             {aiReasoning || aiAction || t("replay.noReasoning")}
           </p>

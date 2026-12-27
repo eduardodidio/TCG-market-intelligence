@@ -32,7 +32,7 @@ export default function TimelineScrubber({
         max={maxFrame}
         value={currentFrame}
         onChange={(e) => onFrameChange(Number(e.target.value))}
-        className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
+        className="w-full h-3 sm:h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
         data-testid="timeline-slider"
       />
 

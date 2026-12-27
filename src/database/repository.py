@@ -23,6 +23,7 @@ from src.database.models import (
     ErrorLogRow,
     EvaluationEntryRow,
     ExchangeRateRow,
+    GameResultRow,
     LegalityHistoryRow,
     LigaCardUrlRow,  # noqa: F401 (needed for create_all, table kept for data compat)
     NewsItemRow,  # noqa: F401 (needed for create_all)
@@ -133,15 +134,13 @@ class Repository:
             # Ensure indexes exist for new filter columns
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_card_rarity ON cards (rarity)"))
             conn.execute(
-                text(
-                    "CREATE INDEX IF NOT EXISTS" " ix_card_color_identity ON cards (color_identity)"
-                )
+                text("CREATE INDEX IF NOT EXISTS ix_card_color_identity ON cards (color_identity)")
             )
         if "credit_balances" in insp.get_table_names():
             columns = {col["name"] for col in insp.get_columns("credit_balances")}
             if "last_monthly_grant_at" not in columns:
                 conn.execute(
-                    text("ALTER TABLE credit_balances" " ADD COLUMN last_monthly_grant_at DATETIME")
+                    text("ALTER TABLE credit_balances ADD COLUMN last_monthly_grant_at DATETIME")
                 )
 
     def _ensure_fk_constraints(self) -> None:
@@ -5443,3 +5442,90 @@ class Repository:
                 }
                 for r in rows
             ], total or 0
+
+    # ------------------------------------------------------------------
+    # Game results (F215)
+    # ------------------------------------------------------------------
+
+    def save_game_result(self, **kwargs) -> GameResultRow:
+        """Save a game result."""
+        with Session(self.engine) as session:
+            row = GameResultRow(**kwargs)
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            # Detach from session so caller can read attributes freely
+            session.expunge(row)
+            return row
+
+    def get_game_results(
+        self,
+        user_id: int,
+        game_type: str | None = None,
+        deck_id: int | None = None,
+        limit: int = 50,
+    ) -> list[GameResultRow]:
+        """Get game results for a user, optionally filtered."""
+        with Session(self.engine) as session:
+            stmt = select(GameResultRow).where(GameResultRow.user_id == user_id)
+            if game_type is not None:
+                stmt = stmt.where(GameResultRow.game_type == game_type)
+            if deck_id is not None:
+                stmt = stmt.where(
+                    or_(
+                        GameResultRow.deck_a_id == deck_id,
+                        GameResultRow.deck_b_id == deck_id,
+                    )
+                )
+            stmt = stmt.order_by(GameResultRow.played_at.desc()).limit(limit)
+            rows = list(session.execute(stmt).scalars().all())
+            for r in rows:
+                session.expunge(r)
+            return rows
+
+    def get_deck_win_rates(self, user_id: int) -> list[dict]:
+        """Get win/loss/rate per deck for a user.
+
+        Uses a UNION ALL to combine deck_a and deck_b perspectives, then
+        aggregates with CASE WHEN (compatible with both SQLite and PostgreSQL).
+        """
+        sql = text("""
+            SELECT deck_id, deck_name,
+                   SUM(CASE WHEN winner_idx = player_position THEN 1 ELSE 0 END) AS wins,
+                   SUM(CASE WHEN winner_idx IS NOT NULL
+                       AND winner_idx != player_position
+                       THEN 1 ELSE 0 END) AS losses,
+                   COUNT(*) AS total
+            FROM (
+                SELECT deck_a_id AS deck_id, deck_a_name AS deck_name,
+                       winner_idx, 0 AS player_position
+                FROM game_results WHERE user_id = :uid
+                UNION ALL
+                SELECT deck_b_id, deck_b_name, winner_idx, 1
+                FROM game_results WHERE user_id = :uid AND deck_b_id IS NOT NULL
+            ) sub
+            WHERE deck_id IS NOT NULL
+            GROUP BY deck_id, deck_name
+            ORDER BY CAST(SUM(CASE WHEN winner_idx = player_position THEN 1 ELSE 0 END) AS REAL)
+                     / CASE WHEN COUNT(*) = 0 THEN 1 ELSE COUNT(*) END DESC
+        """)
+        with Session(self.engine) as session:
+            rows = session.execute(sql, {"uid": user_id}).all()
+            return [
+                {
+                    "deck_id": r.deck_id,
+                    "deck_name": r.deck_name,
+                    "wins": r.wins,
+                    "losses": r.losses,
+                    "total": r.total,
+                    "win_rate": round(r.wins / r.total, 4) if r.total else 0.0,
+                }
+                for r in rows
+            ]
+
+    def get_deck_leaderboard(self, user_id: int, limit: int = 20) -> list[dict]:
+        """Get deck leaderboard sorted by win_rate DESC."""
+        rates = self.get_deck_win_rates(user_id)
+        # Sort by win_rate descending, then by total games descending as tiebreaker
+        rates.sort(key=lambda d: (-d["win_rate"], -d["total"]))
+        return rates[:limit]
