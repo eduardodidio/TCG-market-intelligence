@@ -8,6 +8,11 @@ from src.api.deps import get_db, require_auth_or_api_key
 from src.api.error_codes import ErrorCode, api_error
 from src.api.schemas.envelope import ApiResponse, success_response
 from src.api.schemas.goldfish_interactive import (
+    AIDecisionSchema,
+    AIGoldfishRequest,
+    AIGoldfishResponse,
+    AIGoldfishTurnPlan,
+    AITurnResultSchema,
     GameStateSchema,
     GoldfishActionRequest,
     GoldfishStartRequest,
@@ -238,6 +243,88 @@ def browse_library(
         return api_error(ErrorCode.RESOURCE_NOT_FOUND, "Session not found")
     cards = game_actions.browse_library(state)
     return success_response(LibraryBrowseResponse(cards=cards, total=len(cards)))
+
+
+@router.post(
+    "/{session_id}/ai-turn",
+    response_model=ApiResponse[AITurnResultSchema],
+)
+def ai_turn(
+    session_id: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Have the AI play one turn on the current session."""
+    from src.decks.ai_player import AIDecision, AIPlayer
+
+    state = goldfish_sessions.get(session_id)
+    if not state:
+        return api_error(ErrorCode.RESOURCE_NOT_FOUND, "Session not found")
+
+    ai = AIPlayer(difficulty="basic")
+    decisions: list[AIDecision] = ai.execute_goldfish_turn(state)
+
+    return success_response(
+        AITurnResultSchema(
+            turn=state.turn,
+            decisions=[
+                AIDecisionSchema(
+                    action=d.action,
+                    card_id=d.card_id,
+                    card_name=d.card_name,
+                    target_zone=d.target_zone,
+                    reasoning=d.reasoning,
+                    priority=d.priority,
+                )
+                for d in decisions
+            ],
+            state=GameStateSchema(**state.to_dict()),
+        )
+    )
+
+
+@router.post(
+    "/{session_id}/ai-goldfish",
+    response_model=ApiResponse[AIGoldfishResponse],
+)
+def ai_goldfish(
+    session_id: str,
+    req: AIGoldfishRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Have the AI goldfish for N turns with full audit trail."""
+    from src.decks.ai_player import AIPlayer
+
+    state = goldfish_sessions.get(session_id)
+    if not state:
+        return api_error(ErrorCode.RESOURCE_NOT_FOUND, "Session not found")
+
+    ai = AIPlayer(difficulty="basic")
+    turn_plans = ai.run_goldfish(state, max_turns=req.turns)
+
+    return success_response(
+        AIGoldfishResponse(
+            session_id=session_id,
+            turns_played=[
+                AIGoldfishTurnPlan(
+                    turn=tp.turn,
+                    phase=tp.phase,
+                    decisions=[
+                        AIDecisionSchema(
+                            action=d.action,
+                            card_id=d.card_id,
+                            card_name=d.card_name,
+                            target_zone=d.target_zone,
+                            reasoning=d.reasoning,
+                            priority=d.priority,
+                        )
+                        for d in tp.decisions
+                    ],
+                )
+                for tp in turn_plans
+            ],
+            final_state=GameStateSchema(**state.to_dict()),
+        )
+    )
 
 
 @router.delete("/{session_id}")

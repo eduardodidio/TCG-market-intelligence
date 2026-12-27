@@ -62,6 +62,33 @@ interface StartResponse {
   state: GameState;
 }
 
+export interface AIDecision {
+  action: string;
+  card_id: string | null;
+  card_name: string | null;
+  target_zone: string | null;
+  reasoning: string;
+  priority: number;
+}
+
+export interface AITurnResult {
+  turn: number;
+  decisions: AIDecision[];
+  state: GameState;
+}
+
+export interface AIGoldfishTurnPlan {
+  turn: number;
+  phase: string;
+  decisions: AIDecision[];
+}
+
+export interface AIGoldfishResponse {
+  session_id: string;
+  turns_played: AIGoldfishTurnPlan[];
+  final_state: GameState;
+}
+
 const BASE = "/api/v1/goldfish-live";
 
 export function useGoldfishLive() {
@@ -172,6 +199,38 @@ export function useGoldfishLive() {
     [],
   );
 
+  const aiTurn = useCallback(async (sessionId: string): Promise<AITurnResult | null> => {
+    try {
+      const res = await apiPost<AITurnResult>(`${BASE}/${sessionId}/ai-turn`, {});
+      if (res.data) {
+        setState(res.data.state);
+        return res.data;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const aiGoldfish = useCallback(
+    async (sessionId: string, turns = 10): Promise<AIGoldfishResponse | null> => {
+      try {
+        const res = await apiPost<AIGoldfishResponse>(
+          `${BASE}/${sessionId}/ai-goldfish`,
+          { turns },
+        );
+        if (res.data) {
+          setState(res.data.final_state);
+          return res.data;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
   const endSession = useCallback(async (sessionId: string) => {
     try {
       await apiDelete(`${BASE}/${sessionId}`);
@@ -191,6 +250,8 @@ export function useGoldfishLive() {
     redo,
     refreshState,
     browseLibrary,
+    aiTurn,
+    aiGoldfish,
     endSession,
   };
 }

@@ -87,3 +87,34 @@ class GoldfishStartResponse(BaseModel):
 class LibraryBrowseResponse(BaseModel):
     cards: list[dict]
     total: int
+
+
+class AIDecisionSchema(BaseModel):
+    action: str
+    card_id: str | None = None
+    card_name: str | None = None
+    target_zone: str | None = None
+    reasoning: str = ""
+    priority: int = 0
+
+
+class AITurnResultSchema(BaseModel):
+    turn: int
+    decisions: list[AIDecisionSchema]
+    state: GameStateSchema
+
+
+class AIGoldfishRequest(BaseModel):
+    turns: int = Field(default=10, ge=1, le=30)
+
+
+class AIGoldfishTurnPlan(BaseModel):
+    turn: int
+    phase: str = ""
+    decisions: list[AIDecisionSchema]
+
+
+class AIGoldfishResponse(BaseModel):
+    session_id: str
+    turns_played: list[AIGoldfishTurnPlan]
+    final_state: GameStateSchema

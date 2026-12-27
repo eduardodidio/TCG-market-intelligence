@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useGoldfishLive, type CardInstance } from '../api/goldfishLive';
+import { useGoldfishLive, type CardInstance, type AIDecision, type AIGoldfishTurnPlan } from '../api/goldfishLive';
 import CardToken from '../components/goldfish/CardToken';
 import PlaymatZone from '../components/goldfish/PlaymatZone';
 import ContextMenu from '../components/goldfish/ContextMenu';
@@ -17,11 +17,17 @@ type ContextMenuState = {
 
 export default function GoldFishPage() {
   const navigate = useNavigate();
-  const { state, loading, error, startGame, doAction, undo, redo, endSession } = useGoldfishLive();
+  const {
+    state, loading, error, startGame, doAction, undo, redo,
+    aiTurn, aiGoldfish, endSession,
+  } = useGoldfishLive();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [showSelector, setShowSelector] = useState(true);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [showLog, setShowLog] = useState(true);
+  const [aiAudit, setAiAudit] = useState<AIGoldfishTurnPlan[]>([]);
+  const [showAudit, setShowAudit] = useState(false);
+  const [aiRunning, setAiRunning] = useState(false);
 
   const player = state?.players[0];
 
@@ -134,6 +140,31 @@ export default function GoldFishPage() {
     doAction(sessionId, { action: 'move', card_id: cardId, target_zone: targetZone });
   }, [sessionId, doAction]);
 
+  const handleAiTurn = useCallback(async () => {
+    if (!sessionId || aiRunning) return;
+    setAiRunning(true);
+    const result = await aiTurn(sessionId);
+    if (result) {
+      setAiAudit((prev) => [
+        ...prev,
+        { turn: result.turn, phase: '', decisions: result.decisions },
+      ]);
+      setShowAudit(true);
+    }
+    setAiRunning(false);
+  }, [sessionId, aiTurn, aiRunning]);
+
+  const handleAiGoldfish = useCallback(async () => {
+    if (!sessionId || aiRunning) return;
+    setAiRunning(true);
+    const result = await aiGoldfish(sessionId, 10);
+    if (result) {
+      setAiAudit(result.turns_played);
+      setShowAudit(true);
+    }
+    setAiRunning(false);
+  }, [sessionId, aiGoldfish, aiRunning]);
+
   const getContextMenuItems = (zone: string) => {
     const items = [];
     if (zone === 'battlefield') {
@@ -206,14 +237,33 @@ export default function GoldFishPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
+            onClick={handleAiTurn}
+            disabled={aiRunning}
+            className="px-2 py-1 text-xs rounded bg-purple-700 hover:bg-purple-600 text-white disabled:opacity-50"
+            title="AI plays one turn"
+          >
+            {aiRunning ? '...' : 'AI Turn'}
+          </button>
+          <button
+            onClick={handleAiGoldfish}
+            disabled={aiRunning}
+            className="px-2 py-1 text-xs rounded bg-amber-700 hover:bg-amber-600 text-white disabled:opacity-50"
+            title="AI plays 10 turns with audit"
+          >
+            {aiRunning ? 'Running...' : 'AI Goldfish'}
+          </button>
+          <button
+            onClick={() => setShowAudit(!showAudit)}
+            className={`px-2 py-1 text-xs rounded ${showAudit ? 'bg-purple-800 text-white' : 'bg-gray-800 text-gray-400'}`}
+          >
+            Audit
+          </button>
+          <button
             onClick={() => setShowLog(!showLog)}
             className={`px-2 py-1 text-xs rounded ${showLog ? 'bg-gray-700 text-white' : 'bg-gray-800 text-gray-400'}`}
           >
             Log
           </button>
-          <span className="text-gray-500 text-xs">
-            D:Draw N:NextTurn S:Shuffle M:Mulligan L:Log Ctrl+Z:Undo
-          </span>
         </div>
       </div>
 
@@ -388,6 +438,46 @@ export default function GoldFishPage() {
             </div>
           </PlaymatZone>
         </div>
+
+        {/* AI Audit sidebar */}
+        {showAudit && aiAudit.length > 0 && (
+          <div className="w-72 border-l border-purple-800/50 p-2 flex-shrink-0 overflow-y-auto bg-gray-900/50">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-xs font-bold text-purple-400 uppercase tracking-wider">
+                AI Audit Trail
+              </h3>
+              <button
+                onClick={() => setAiAudit([])}
+                className="text-[10px] text-gray-500 hover:text-gray-300"
+              >
+                Clear
+              </button>
+            </div>
+            {aiAudit.map((tp, ti) => (
+              <div key={ti} className="mb-3">
+                <div className="text-[10px] text-purple-300 font-semibold mb-1">
+                  Turn {tp.turn}
+                </div>
+                {tp.decisions.map((d: AIDecision, di: number) => {
+                  const icon =
+                    d.action === 'play_land' ? '\uD83C\uDF3F' :
+                    d.action === 'cast' ? '\u2728' :
+                    d.action === 'attack' ? '\u2694\uFE0F' :
+                    d.action === 'combat_damage' ? '\uD83D\uDCA5' : '\u25B6';
+                  return (
+                    <div
+                      key={di}
+                      className="text-[11px] text-gray-300 mb-1 pl-2 border-l-2 border-purple-700/40"
+                    >
+                      <span className="mr-1">{icon}</span>
+                      <span className="text-gray-400">{d.reasoning}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Action Log sidebar */}
         {showLog && (
