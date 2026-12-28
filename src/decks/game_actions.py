@@ -17,6 +17,8 @@ from src.decks.game_state import (
     Zone,
 )
 from src.decks.keywords import parse_keywords
+from src.decks.static_abilities import parse_static_abilities
+from src.decks.triggers import parse_triggers
 
 _MANA_SYMBOL_RE = re.compile(r"\{([^}]+)\}")
 _COLOR_PIPS = {"W", "U", "B", "R", "G"}
@@ -89,6 +91,8 @@ def build_deck(cards: list[dict], commander_name: str | None = None) -> list[Car
                 card_data=card,
             )
             ci.keywords = parse_keywords(card.get("oracle_text"), card.get("type_line"))
+            ci.triggers = parse_triggers(card.get("oracle_text"))
+            ci.static_abilities = parse_static_abilities(card.get("oracle_text"))
             instances.append(ci)
     return instances
 

@@ -60,7 +60,28 @@
     "news": "News",
     "duel": "Duel Arena",
     "arena": "Arena",
-    "leaderboard": "Leaderboard"
+    "leaderboard": "Leaderboard",
+    "matchups": "Matchups",
+    "multiplayer": "Multiplayer"
+  },
+  "multiplayer": {
+    "title": "Multiplayer",
+    "subtitle": "Free-for-all battles with 3-4 AI-controlled decks",
+    "selectDecks": "Select Decks (3-4)",
+    "newGame": "New Game",
+    "difficulty": "Difficulty",
+    "difficulty_basic": "Basic",
+    "difficulty_intermediate": "Intermediate",
+    "difficulty_expert": "Expert",
+    "running": "Multiplayer game in progress...",
+    "winner": "Winner",
+    "winnerLabel": "WINNER",
+    "players": "Players",
+    "totalTurns": "Total Turns",
+    "playerSummary": "Player Summary",
+    "life": "Life",
+    "eliminatedAt": "Eliminated",
+    "eliminationOrder": "Elimination Order"
   },
   "arena": {
     "title": "Arena",

@@ -1,0 +1,15 @@
+flowchart LR
+    A[Select 3-4 Decks] --> B[Choose Difficulty<br/>basic / intermediate / expert]
+    B --> C[Run Multiplayer FFA]
+    C --> D{Game Complete}
+    D --> E[View Winner +<br/>Elimination Order]
+    D --> F[View Play-by-Play<br/>with Triggers]
+    E --> G[Check Matchup Matrix<br/>Win Rate Heatmap]
+    G --> H[View Meta Report<br/>Meta Score Rankings]
+    H --> I[Adjust Deck Choice]
+    I --> A
+
+    style A fill:#4F46E5,color:#fff
+    style D fill:#F59E0B,color:#fff
+    style E fill:#10B981,color:#fff
+    style H fill:#8B5CF6,color:#fff

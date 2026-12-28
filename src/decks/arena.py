@@ -542,3 +542,134 @@ def _is_ramp_name(name_lower: str) -> bool:
         "mox diamond",
     ]
     return any(kw in name_lower for kw in ramp_keywords)
+
+
+# ---------------------------------------------------------------------------
+# Trigger enrichment for play-by-play (F216 T12)
+# ---------------------------------------------------------------------------
+
+
+def enrich_play_by_play_with_triggers(
+    entries: list[PlayByPlayEntry],
+    action_log: list[dict],
+) -> list[PlayByPlayEntry]:
+    """Append trigger event descriptions to play-by-play entries.
+
+    Scans action_log for "trigger" action_type entries and adds
+    them to the matching turn's play-by-play description.
+    """
+    # Build trigger map: turn -> list of trigger descriptions
+    trigger_map: dict[int, list[str]] = {}
+    for entry in action_log:
+        if entry.get("action_type") != "trigger":
+            continue
+        turn = entry.get("turn", 0)
+        card_name = entry.get("card_name", "")
+        details = entry.get("details", "")
+        desc = f"Trigger: {card_name} — {details}" if card_name else details
+        trigger_map.setdefault(turn, []).append(desc)
+
+    for pbp in entries:
+        triggers = trigger_map.get(pbp.turn, [])
+        if triggers:
+            suffix = ". ".join(triggers)
+            if pbp.description.endswith("."):
+                pbp.description = f"{pbp.description} {suffix}."
+            else:
+                pbp.description = f"{pbp.description}. {suffix}."
+
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# Multiplayer play-by-play (F216 T12)
+# ---------------------------------------------------------------------------
+
+
+def generate_multiplayer_play_by_play(
+    turn_plans: list[dict],
+    deck_names: list[str],
+    elimination_order: list[int] | None = None,
+) -> list[PlayByPlayEntry]:
+    """Generate play-by-play for multiplayer FFA games.
+
+    Similar to 2-player version but includes multi-player context.
+    """
+    entries = generate_play_by_play(turn_plans, deck_names)
+
+    # Append elimination events
+    if elimination_order:
+        for idx, player_idx in enumerate(elimination_order):
+            name = (
+                deck_names[player_idx] if player_idx < len(deck_names) else f"Player {player_idx}"
+            )
+            is_last = idx == len(elimination_order) - 1
+            if not is_last:
+                entries.append(
+                    PlayByPlayEntry(
+                        turn=0,
+                        player=player_idx,
+                        player_name=name,
+                        phase="elimination",
+                        description=f"{name} eliminated! (#{idx + 1})",
+                    )
+                )
+
+    return entries
+
+
+def generate_multiplayer_summary(
+    winner: int,
+    num_players: int,
+    total_turns: int,
+    final_life: list[int],
+    kill_methods: list[str | None],
+    elimination_order: list[int],
+    turn_plans: list[dict],
+    deck_names: list[str],
+) -> GameSummary:
+    """Generate post-game summary for multiplayer FFA."""
+    stats: list[PlayerGameStats] = []
+    for i in range(num_players):
+        name = deck_names[i] if i < len(deck_names) else f"P{i}"
+        ps = PlayerGameStats(deck_name=name)
+
+        for plan in turn_plans:
+            if plan.get("player") != i:
+                continue
+            for d in plan.get("decisions", []):
+                action = d.get("action", "")
+                if action == "play_land":
+                    ps.total_lands_played += 1
+                elif action == "cast":
+                    ps.total_spells_cast += 1
+
+        stats.append(ps)
+
+    # Key turns: eliminations
+    key_turns: list[KeyTurn] = []
+    for idx, player_idx in enumerate(elimination_order):
+        name = deck_names[player_idx] if player_idx < len(deck_names) else f"P{player_idx}"
+        km = kill_methods[player_idx] if player_idx < len(kill_methods) else None
+        key_turns.append(
+            KeyTurn(
+                turn=total_turns,
+                player=player_idx,
+                description=f"{name} eliminated ({km or 'unknown'})",
+                impact="high",
+                board_shift=-5.0,
+            )
+        )
+
+    winner_deck = deck_names[winner] if winner < len(deck_names) else "Unknown"
+    winner_km = "last_standing"
+
+    return GameSummary(
+        winner=winner,
+        winner_deck=winner_deck,
+        total_turns=total_turns,
+        kill_method=winner_km,
+        player_stats=stats,
+        key_turns=key_turns,
+        tempo_advantage=[],
+    )

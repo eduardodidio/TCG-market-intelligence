@@ -194,7 +194,7 @@ class AIPlayer:
     """Heuristic AI for goldfish and duel play."""
 
     def __init__(self, difficulty: str = "basic"):
-        self.difficulty = difficulty  # basic, intermediate, advanced
+        self.difficulty = difficulty  # basic, intermediate, expert
 
     # -------------------------------------------------------------------
     # Mulligan
@@ -538,6 +538,8 @@ class AIPlayer:
         Returns mapping of attacker_id -> [blocker_id].
         Each blocker is used at most once.
         """
+        if self.difficulty == "expert":
+            return self._plan_blocks_expert(state, player_idx, attacker_ids)
         if self.difficulty == "intermediate":
             return self._plan_blocks_intermediate(state, player_idx, attacker_ids)
 
@@ -1022,6 +1024,552 @@ class AIPlayer:
         return blocks
 
     # -------------------------------------------------------------------
+    # Expert spell casting
+    # -------------------------------------------------------------------
+
+    def _choose_spells_expert(
+        self,
+        player: PlayerState,
+        total_mana: int,
+        opponent: PlayerState,
+    ) -> list[AIDecision]:
+        """Choose spells with expert heuristics.
+
+        Builds on intermediate logic, adding:
+        - ETB trigger creatures get bonus score
+        - Attack trigger creatures get bonus score
+        - Lords played when matching creatures exist on board
+        - Hold removal when opponent threat is low but they have cards
+        - Immediate removal when opponent threat > 15
+        """
+        from src.decks.triggers import TriggerEffect, TriggerEvent
+
+        spells = [c for c in player.hand if not c.is_land]
+        if not spells:
+            return []
+
+        # Assess opponent threats
+        opp_creatures = [c for c in opponent.battlefield if _is_creature(c)]
+        max_opp_threat = max(
+            (self._evaluate_threat(c) for c in opp_creatures),
+            default=0,
+        )
+        opponent_has_mana = _available_mana(opponent) >= 2
+        opponent_has_cards = len(opponent.hand) > 0
+
+        # Identify creature types already on our board
+        our_creatures = [c for c in player.battlefield if _is_creature(c)]
+        our_type_lines = " ".join((c.type_line or "").lower() for c in our_creatures)
+
+        scored: list[tuple[CardInstance, int, str]] = []
+        for card in spells:
+            if card.cmc > total_mana:
+                continue
+
+            score = 0
+            reason_parts: list[str] = []
+
+            # Commander timing: same as intermediate
+            if card.is_commander and opponent_has_mana and opponent_has_cards:
+                continue
+
+            if card.is_commander:
+                score += 50
+                reason_parts.append("Commander")
+
+            # Expert removal logic: threshold-based
+            if _is_removal(card):
+                if max_opp_threat > 15:
+                    score += 95
+                    reason_parts.append("Immediate removal — high threat")
+                elif max_opp_threat < 15 and opponent_has_cards:
+                    # Hold removal for later
+                    reason_parts.append("Holding removal — low threat, opponent has cards")
+                    continue
+                else:
+                    score += 60
+                    reason_parts.append("Removal spell")
+
+            # Ramp priority
+            if _is_ramp_card(card):
+                score += 80
+                reason_parts.append("Mana acceleration")
+            elif _is_creature(card):
+                power = _creature_power(card)
+                score += 30 + power * 5
+                reason_parts.append(f"Creature {power}P")
+
+                # ETB trigger bonuses
+                triggers: list = getattr(card, "triggers", [])
+                for t in triggers:
+                    if t.event == TriggerEvent.ETB:
+                        if t.effect == TriggerEffect.DRAW:
+                            score += 15 * t.value
+                            reason_parts.append(f"ETB draw {t.value}")
+                        elif t.effect == TriggerEffect.CREATE_TOKEN:
+                            score += 10
+                            reason_parts.append("ETB token")
+                        elif t.effect == TriggerEffect.DEAL_DAMAGE:
+                            score += 8
+                            reason_parts.append(f"ETB {t.value} damage")
+                        elif t.effect == TriggerEffect.GAIN_LIFE:
+                            score += 5
+                            reason_parts.append(f"ETB gain {t.value} life")
+
+                # Attack trigger bonus
+                for t in triggers:
+                    if t.event == TriggerEvent.ATTACKS:
+                        score += 12
+                        reason_parts.append("Attack trigger (recurring)")
+                        break
+
+                # Lord synergy: check if matching creatures exist on board
+                statics: list = getattr(card, "static_abilities", [])
+                if statics:
+                    for sa in statics:
+                        if sa.creature_type_filter:
+                            if sa.creature_type_filter.lower() in our_type_lines:
+                                score += 20
+                                reason_parts.append(f"Lord — {sa.creature_type_filter} on board")
+                            else:
+                                score -= 10
+                                reason_parts.append(f"Lord — no {sa.creature_type_filter} on board")
+                            break
+                        else:
+                            # Anthem (no type filter) — always good with creatures
+                            if our_creatures:
+                                score += 15
+                                reason_parts.append("Anthem — creatures on board")
+                            break
+
+            elif _is_enchantment(card):
+                score += 40
+                reason_parts.append("Enchantment")
+            elif not _is_removal(card):
+                score += 20
+                reason_parts.append(f"Utility (CMC {card.cmc})")
+
+            # Mana efficiency bonus
+            if card.cmc > 0 and total_mana > 0:
+                efficiency = card.cmc / total_mana
+                if efficiency > 0.5:
+                    score += 10
+                    reason_parts.append("Good mana usage")
+
+            scored.append((card, score, ", ".join(reason_parts)))
+
+        scored.sort(key=lambda x: -x[1])
+
+        decisions = []
+        remaining_mana = total_mana
+
+        for card, score, reason in scored:
+            if card.cmc <= remaining_mana:
+                from_zone = "hand"
+                if card.is_commander and card in player.command_zone:
+                    from_zone = "command_zone"
+
+                decisions.append(
+                    AIDecision(
+                        action="cast",
+                        card_id=card.instance_id,
+                        card_name=card.name,
+                        target_zone=from_zone,
+                        reasoning=f"Cast {card.name} (CMC {card.cmc}): {reason}",
+                        priority=score,
+                    )
+                )
+                remaining_mana -= card.cmc
+
+        return decisions
+
+    # -------------------------------------------------------------------
+    # Expert attacks
+    # -------------------------------------------------------------------
+
+    def _plan_attacks_expert(
+        self,
+        player: PlayerState,
+        opponent: PlayerState,
+    ) -> list[AIDecision]:
+        """Plan attacks with expert heuristics.
+
+        Builds on intermediate logic, adding:
+        - Static buff-aware P/T for trade evaluation
+        - Lords (cards with static_abilities) held back unless lethal
+        - Attack trigger creatures get +20 priority
+        """
+        from src.decks.static_abilities import calculate_static_buffs
+        from src.decks.triggers import TriggerEvent
+
+        decisions: list[AIDecision] = []
+        creatures = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+
+        if not creatures:
+            return decisions
+
+        opp_blockers = [c for c in opponent.battlefield if _is_creature(c) and not c.tapped]
+
+        # Calculate buff-aware power/toughness
+        buffs = calculate_static_buffs(player.battlefield, 0)
+        opp_buffs = calculate_static_buffs(opponent.battlefield, 0)
+
+        def _buffed_power(card: CardInstance, buff_map: dict) -> int:
+            base = _creature_power(card)
+            p_bonus, _, _ = buff_map.get(card.instance_id, (0, 0, set()))
+            return base + p_bonus
+
+        def _buffed_toughness(card: CardInstance, buff_map: dict) -> int:
+            base = _creature_toughness(card)
+            _, t_bonus, _ = buff_map.get(card.instance_id, (0, 0, set()))
+            return base + t_bonus
+
+        # Alpha strike: buffed total power >= opponent life
+        total_power = sum(_buffed_power(c, buffs) for c in creatures)
+        if total_power >= opponent.life:
+            for creature in creatures:
+                power = _buffed_power(creature, buffs)
+                if power > 0:
+                    decisions.append(
+                        AIDecision(
+                            action="attack",
+                            card_id=creature.instance_id,
+                            card_name=creature.name,
+                            reasoning=(
+                                f"Alpha strike with {creature.name} "
+                                f"({power}/{_buffed_toughness(creature, buffs)}) "
+                                f"— lethal on board"
+                            ),
+                            priority=power + 100,
+                        )
+                    )
+            return decisions
+
+        # Per-creature evaluation
+        for creature in creatures:
+            power = _buffed_power(creature, buffs)
+            toughness = _buffed_toughness(creature, buffs)
+            if power <= 0:
+                continue
+
+            # Lords stay back unless going for lethal (already handled above)
+            statics: list = getattr(creature, "static_abilities", [])
+            if statics:
+                continue  # Hold lords back — their buff is more valuable
+
+            has_flying = "flying" in creature.keywords
+            has_trample = "trample" in creature.keywords
+            has_first_strike = "first_strike" in creature.keywords
+            has_double_strike = "double_strike" in creature.keywords
+            has_deathtouch = "deathtouch" in creature.keywords
+            has_indestructible = "indestructible" in creature.keywords
+            has_favorable_keyword = (
+                has_first_strike or has_double_strike or has_deathtouch or has_indestructible
+            )
+
+            # Attack trigger bonus
+            triggers: list = getattr(creature, "triggers", [])
+            attack_trigger_bonus = 0
+            for t in triggers:
+                if t.event == TriggerEvent.ATTACKS:
+                    attack_trigger_bonus = 20
+                    break
+
+            # Flying evasion check
+            if has_flying:
+                flying_or_reach = [
+                    b for b in opp_blockers if "flying" in b.keywords or "reach" in b.keywords
+                ]
+                if not flying_or_reach:
+                    decisions.append(
+                        AIDecision(
+                            action="attack",
+                            card_id=creature.instance_id,
+                            card_name=creature.name,
+                            reasoning=(
+                                f"Attack with {creature.name} — flying over ground blockers"
+                            ),
+                            priority=power + 10 + attack_trigger_bonus,
+                        )
+                    )
+                    continue
+                relevant_blockers = flying_or_reach
+            else:
+                relevant_blockers = opp_blockers
+
+            # Check if any blocker can kill us (buff-aware)
+            can_be_killed = False
+            for blocker in relevant_blockers:
+                b_power = _buffed_power(blocker, opp_buffs)
+                if "deathtouch" in blocker.keywords and b_power > 0:
+                    can_be_killed = True
+                    break
+                if b_power >= toughness:
+                    can_be_killed = True
+                    break
+
+            if can_be_killed and not has_favorable_keyword:
+                if has_trample:
+                    min_blocker_t = min(_buffed_toughness(b, opp_buffs) for b in relevant_blockers)
+                    if power > min_blocker_t:
+                        decisions.append(
+                            AIDecision(
+                                action="attack",
+                                card_id=creature.instance_id,
+                                card_name=creature.name,
+                                reasoning=(
+                                    f"Attack with {creature.name} — trample damage goes through"
+                                ),
+                                priority=power + 5 + attack_trigger_bonus,
+                            )
+                        )
+                        continue
+                # Attack trigger creatures still attack if trigger is valuable enough
+                if attack_trigger_bonus >= 20:
+                    decisions.append(
+                        AIDecision(
+                            action="attack",
+                            card_id=creature.instance_id,
+                            card_name=creature.name,
+                            reasoning=(
+                                f"Attack with {creature.name} — trigger value outweighs risk"
+                            ),
+                            priority=power + attack_trigger_bonus,
+                        )
+                    )
+                    continue
+                # Don't attack into unfavorable trade
+                continue
+
+            # Safe to attack or favorable keywords
+            reason = f"Attack with {creature.name} ({power}/{toughness})"
+            bonus = attack_trigger_bonus
+            if has_indestructible:
+                reason += " — indestructible"
+            elif has_first_strike or has_double_strike:
+                reason += " — first strike advantage"
+            elif has_deathtouch:
+                reason += " — deathtouch threat"
+
+            decisions.append(
+                AIDecision(
+                    action="attack",
+                    card_id=creature.instance_id,
+                    card_name=creature.name,
+                    reasoning=reason,
+                    priority=power + bonus,
+                )
+            )
+
+        return decisions
+
+    # -------------------------------------------------------------------
+    # Expert blocking
+    # -------------------------------------------------------------------
+
+    def _plan_blocks_expert(
+        self,
+        state: GameState,
+        player_idx: int,
+        attacker_ids: list[str],
+    ) -> dict[str, list[str]]:
+        """Decide how to block with expert heuristics.
+
+        Builds on intermediate logic, adding:
+        - Block creatures with attack triggers preferentially (deny trigger)
+        - Buff-aware P/T for trade evaluation via calculate_static_buffs
+        """
+        from src.decks.static_abilities import calculate_static_buffs
+        from src.decks.triggers import TriggerEvent
+
+        if not attacker_ids:
+            return {}
+
+        player = state.players[player_idx]
+        opponent_idx = 1 - player_idx
+        opponent = state.players[opponent_idx]
+
+        attackers: list[CardInstance] = []
+        for aid in attacker_ids:
+            card = next((c for c in opponent.battlefield if c.instance_id == aid), None)
+            if card:
+                attackers.append(card)
+
+        available_blockers = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+
+        # Buff maps for trade evaluation
+        our_buffs = calculate_static_buffs(player.battlefield, 0)
+        opp_buffs = calculate_static_buffs(opponent.battlefield, 0)
+
+        def _opp_power(card: CardInstance) -> int:
+            base = _creature_power(card)
+            p_bonus, _, _ = opp_buffs.get(card.instance_id, (0, 0, set()))
+            return base + p_bonus
+
+        def _opp_toughness(card: CardInstance) -> int:
+            base = _creature_toughness(card)
+            _, t_bonus, _ = opp_buffs.get(card.instance_id, (0, 0, set()))
+            return base + t_bonus
+
+        def _our_power(card: CardInstance) -> int:
+            base = _creature_power(card)
+            p_bonus, _, _ = our_buffs.get(card.instance_id, (0, 0, set()))
+            return base + p_bonus
+
+        def _our_toughness(card: CardInstance) -> int:
+            base = _creature_toughness(card)
+            _, t_bonus, _ = our_buffs.get(card.instance_id, (0, 0, set()))
+            return base + t_bonus
+
+        blocks: dict[str, list[str]] = {}
+        used_blockers: set[str] = set()
+
+        # Sort attackers by threat descending, boosting attack-trigger creatures
+        def _attacker_priority(c: CardInstance) -> int:
+            threat = self._evaluate_threat(c)
+            triggers: list = getattr(c, "triggers", [])
+            for t in triggers:
+                if t.event == TriggerEvent.ATTACKS:
+                    threat += 10  # Prioritize blocking attack triggers
+                    break
+            return threat
+
+        attackers.sort(key=_attacker_priority, reverse=True)
+
+        total_attack_power = sum(_opp_power(a) for a in attackers)
+        lethal_incoming = total_attack_power >= player.life
+
+        for attacker in attackers:
+            a_power = _opp_power(attacker)
+            a_toughness = _opp_toughness(attacker)
+            attacker_has_first_strike = (
+                "first_strike" in attacker.keywords or "double_strike" in attacker.keywords
+            )
+            attacker_has_menace = "menace" in attacker.keywords
+
+            # Check if attacker has attack trigger (extra priority to block)
+            has_attack_trigger = False
+            triggers: list = getattr(attacker, "triggers", [])
+            for t in triggers:
+                if t.event == TriggerEvent.ATTACKS:
+                    has_attack_trigger = True
+                    break
+
+            # Menace: need 2 blockers
+            if attacker_has_menace:
+                eligible = [
+                    b
+                    for b in available_blockers
+                    if b.instance_id not in used_blockers
+                    and not (b.is_commander and not lethal_incoming)
+                ]
+                if "flying" in attacker.keywords:
+                    eligible = [
+                        b for b in eligible if "flying" in b.keywords or "reach" in b.keywords
+                    ]
+                if len(eligible) >= 2:
+                    eligible.sort(key=lambda b: _our_toughness(b))
+                    chosen = eligible[:2]
+                    blocks[attacker.instance_id] = [b.instance_id for b in chosen]
+                    for b in chosen:
+                        used_blockers.add(b.instance_id)
+                continue
+
+            best_blocker: CardInstance | None = None
+            best_score = -1
+
+            for blocker in available_blockers:
+                if blocker.instance_id in used_blockers:
+                    continue
+
+                b_power = _our_power(blocker)
+                b_toughness = _our_toughness(blocker)
+
+                # Don't block with commander unless lethal
+                if blocker.is_commander and not lethal_incoming:
+                    continue
+
+                # Flying check
+                if "flying" in attacker.keywords:
+                    if not ("flying" in blocker.keywords or "reach" in blocker.keywords):
+                        continue
+
+                score = 0
+
+                # Indestructible always blocks
+                if "indestructible" in blocker.keywords:
+                    score += 20
+
+                # Deathtouch blocker vs big creature
+                if "deathtouch" in blocker.keywords and a_toughness >= 4:
+                    score += 15
+
+                # Don't chump-block first_strike creature
+                if attacker_has_first_strike and a_power >= b_toughness and b_power < a_toughness:
+                    if "indestructible" not in blocker.keywords:
+                        continue
+
+                # Blocker survives (buff-aware)
+                if b_toughness > a_power:
+                    score += 10
+
+                # Blocker can kill attacker (buff-aware)
+                if b_power >= a_toughness or "deathtouch" in blocker.keywords:
+                    score += 8
+
+                # Prevent significant damage
+                if a_power >= 4:
+                    score += 5
+
+                # Extra priority: deny attack trigger value
+                if has_attack_trigger:
+                    score += 7
+
+                if score == 0:
+                    continue
+
+                if score > best_score:
+                    best_score = score
+                    best_blocker = blocker
+
+            if best_blocker is not None:
+                blocks[attacker.instance_id] = [best_blocker.instance_id]
+                used_blockers.add(best_blocker.instance_id)
+
+        return blocks
+
+    # -------------------------------------------------------------------
+    # Expert full turn plan
+    # -------------------------------------------------------------------
+
+    def _plan_duel_turn_expert(
+        self,
+        state: GameState,
+        player_idx: int,
+    ) -> AITurnPlan:
+        """Plan a duel turn with expert heuristics."""
+        player = state.players[player_idx]
+        opponent_idx = 1 - player_idx
+        opponent = state.players[opponent_idx]
+        plan = AITurnPlan(turn=state.turn, phase=state.phase.value)
+
+        # 1. Play a land
+        land_decision = self._choose_land(player)
+        if land_decision:
+            plan.decisions.append(land_decision)
+
+        # 2. Cast spells (expert: trigger/static-aware)
+        mana = _available_mana(player) + (1 if land_decision else 0)
+        cast_decisions = self._choose_spells_expert(player, mana, opponent)
+        plan.decisions.extend(cast_decisions)
+
+        # 3. Combat (expert: buff-aware trades)
+        attack_decisions = self._plan_attacks_expert(player, opponent)
+        plan.decisions.extend(attack_decisions)
+
+        return plan
+
+    # -------------------------------------------------------------------
     # Intermediate full turn plan
     # -------------------------------------------------------------------
 
@@ -1062,6 +1610,8 @@ class AIPlayer:
         player_idx: int,
     ) -> AITurnPlan:
         """Plan a duel turn. Branches on difficulty level."""
+        if self.difficulty == "expert":
+            return self._plan_duel_turn_expert(state, player_idx)
         if self.difficulty == "intermediate":
             return self._plan_duel_turn_intermediate(state, player_idx)
         return self.plan_turn(state, player_idx)

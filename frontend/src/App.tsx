@@ -115,6 +115,8 @@ const SimStatsPage = lazy(() => import("./pages/SimStatsPage"));
 const ReplayPage = lazy(() => import("./pages/ReplayPage"));
 const ArenaPage = lazy(() => import("./pages/ArenaPage"));
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
+const MatchupMatrixPage = lazy(() => import("./pages/MatchupMatrixPage"));
+const MultiplayerPage = lazy(() => import("./pages/MultiplayerPage"));
 
 /**
  * Syncs user's preferred_language from their profile to the LanguageContext
@@ -401,6 +403,26 @@ export default function App() {
                     fallback={<LoadingSpinner message="Loading page..." />}
                   >
                     <LeaderboardPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/multiplayer"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <MultiplayerPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/matchups"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <MatchupMatrixPage />
                   </Suspense>
                 }
               />

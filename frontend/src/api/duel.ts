@@ -304,3 +304,76 @@ export function useGameHistory(limit = 20) {
     [limit],
   );
 }
+
+// --- Matchup types ---
+
+export interface MatchupCell {
+  deck_a_name: string;
+  deck_b_name: string;
+  wins_a: number;
+  wins_b: number;
+  games: number;
+  win_rate_a: number;
+}
+
+export interface DeckMetaScore {
+  deck_name: string;
+  deck_id: number | null;
+  total_wins: number;
+  total_losses: number;
+  total_games: number;
+  win_rate: number;
+  unique_opponents_beaten: number;
+  meta_score: number;
+}
+
+export interface MatchupMatrixData {
+  deck_names: string[];
+  cells: MatchupCell[];
+  meta_scores: DeckMetaScore[];
+}
+
+export interface WinRateTrend {
+  deck_name: string;
+  periods: string[];
+  win_rates: number[];
+  game_counts: number[];
+}
+
+// --- Matchup hooks ---
+
+export function useMatchupMatrix(minGames = 2) {
+  return useApi<MatchupMatrixData>(
+    (signal) => apiGet<MatchupMatrixData>(
+      `${BASE}/matchups`,
+      { min_games: String(minGames) },
+      { signal },
+    ),
+    [minGames],
+  );
+}
+
+export function useMetaReport(minGames = 3) {
+  return useApi<{ meta_scores: DeckMetaScore[] }>(
+    (signal) => apiGet<{ meta_scores: DeckMetaScore[] }>(
+      `${BASE}/meta-report`,
+      { min_games: String(minGames) },
+      { signal },
+    ),
+    [minGames],
+  );
+}
+
+export function useWinRateTrend(
+  deckName: string,
+  periodDays = 7,
+) {
+  return useApi<WinRateTrend>(
+    (signal) => apiGet<WinRateTrend>(
+      `${BASE}/matchups/${encodeURIComponent(deckName)}/trend`,
+      { period_days: String(periodDays) },
+      { signal },
+    ),
+    [deckName, periodDays],
+  );
+}

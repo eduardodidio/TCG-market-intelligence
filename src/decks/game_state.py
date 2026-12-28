@@ -56,6 +56,8 @@ class CardInstance:
     counters: dict[str, int] = field(default_factory=dict)
     attached_to: str | None = None  # instance_id of card this is attached to
     keywords: set[str] = field(default_factory=set)  # {"flying", "trample", ...}
+    triggers: list = field(default_factory=list)  # list[TriggerDef]
+    static_abilities: list = field(default_factory=list)  # list[StaticAbilityDef]
     # Card data for enrichment
     card_data: dict[str, Any] = field(default_factory=dict)
 
@@ -76,6 +78,25 @@ class CardInstance:
             "counters": self.counters,
             "attached_to": self.attached_to,
             "keywords": sorted(self.keywords),
+            "triggers": [
+                {
+                    "event": t.event.value,
+                    "effect": t.effect.value,
+                    "value": t.value,
+                    "secondary_value": t.secondary_value,
+                }
+                for t in self.triggers
+            ],
+            "static_abilities": [
+                {
+                    "type": s.ability_type.value,
+                    "power_mod": s.power_mod,
+                    "toughness_mod": s.toughness_mod,
+                    "creature_type_filter": s.creature_type_filter,
+                    "granted_keyword": s.granted_keyword,
+                }
+                for s in self.static_abilities
+            ],
         }
 
 
@@ -252,6 +273,36 @@ class GameState:
                             v = json.loads(v) if v else {}
                         if k == "keywords" and isinstance(v, list):
                             v = set(v)
+                        if k == "triggers" and isinstance(v, list):
+                            from src.decks.triggers import TriggerDef, TriggerEffect, TriggerEvent
+
+                            v = [
+                                TriggerDef(
+                                    event=TriggerEvent(d["event"]),
+                                    effect=TriggerEffect(d["effect"]),
+                                    value=d.get("value", 1),
+                                    secondary_value=d.get("secondary_value", 0),
+                                )
+                                for d in v
+                                if isinstance(d, dict)
+                            ]
+                        if k == "static_abilities" and isinstance(v, list):
+                            from src.decks.static_abilities import (
+                                StaticAbilityDef,
+                                StaticAbilityType,
+                            )
+
+                            v = [
+                                StaticAbilityDef(
+                                    ability_type=StaticAbilityType(d["type"]),
+                                    power_mod=d.get("power_mod", 0),
+                                    toughness_mod=d.get("toughness_mod", 0),
+                                    creature_type_filter=d.get("creature_type_filter"),
+                                    granted_keyword=d.get("granted_keyword"),
+                                )
+                                for d in v
+                                if isinstance(d, dict)
+                            ]
                         setattr(ci, k, v)
                     cards.append(ci)
                 setattr(p, zone_name, cards)

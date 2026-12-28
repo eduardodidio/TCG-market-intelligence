@@ -15,7 +15,7 @@ class DuelStartRequest(BaseModel):
     deck_id_a: int
     deck_id_b: int | None = None
     deck_text_b: str | None = None
-    ai_difficulty: str = Field(default="basic", pattern="^(basic|intermediate|advanced)$")
+    ai_difficulty: str = Field(default="basic", pattern="^(basic|intermediate|expert)$")
 
 
 class DuelPlayerSchema(BaseModel):
@@ -81,7 +81,7 @@ class AIvsAIRequest(BaseModel):
     deck_id_a: int
     deck_id_b: int
     max_turns: int = Field(default=30, ge=1, le=100)
-    difficulty: str = Field(default="basic", pattern="^(basic|intermediate|advanced)$")
+    difficulty: str = Field(default="basic", pattern="^(basic|intermediate|expert)$")
 
 
 class AIvsAIResponse(BaseModel):
@@ -235,3 +235,67 @@ class LeaderboardEntrySchema(BaseModel):
     wins: int
     losses: int
     win_rate: float
+
+
+# ---------------------------------------------------------------------------
+# Multiplayer schemas (F216)
+# ---------------------------------------------------------------------------
+
+
+class MultiplayerStartRequest(BaseModel):
+    deck_ids: list[int] = Field(..., min_length=3, max_length=4)
+    max_turns: int = Field(default=40, ge=1, le=100)
+    difficulty: str = Field(default="basic", pattern="^(basic|intermediate|expert)$")
+
+
+class MultiplayerResultSchema(BaseModel):
+    winner: int
+    winner_deck: str
+    num_players: int
+    total_turns: int
+    elimination_order: list[int] = []
+    final_life: list[int] = []
+    kill_methods: list[str | None] = []
+    play_by_play: list[PlayByPlayEntrySchema] = []
+
+
+# ---------------------------------------------------------------------------
+# Matchup analytics schemas (F216)
+# ---------------------------------------------------------------------------
+
+
+class MatchupCellSchema(BaseModel):
+    deck_a_name: str
+    deck_b_name: str
+    wins_a: int = 0
+    wins_b: int = 0
+    games: int = 0
+    win_rate_a: float = 0.0
+
+
+class DeckMetaScoreSchema(BaseModel):
+    deck_name: str
+    deck_id: int | None = None
+    total_wins: int = 0
+    total_losses: int = 0
+    total_games: int = 0
+    win_rate: float = 0.0
+    unique_opponents_beaten: int = 0
+    meta_score: float = 0.0
+
+
+class MatchupMatrixResponse(BaseModel):
+    deck_names: list[str] = []
+    cells: list[MatchupCellSchema] = []
+    meta_scores: list[DeckMetaScoreSchema] = []
+
+
+class WinRateTrendSchema(BaseModel):
+    deck_name: str
+    periods: list[str] = []
+    win_rates: list[float] = []
+    game_counts: list[int] = []
+
+
+class MetaReportResponse(BaseModel):
+    meta_scores: list[DeckMetaScoreSchema] = []

@@ -60,7 +60,28 @@
     "news": "Noticias",
     "duel": "Arena de Duelo",
     "arena": "Arena",
-    "leaderboard": "Ranking"
+    "leaderboard": "Ranking",
+    "matchups": "Confrontos",
+    "multiplayer": "Multiplayer"
+  },
+  "multiplayer": {
+    "title": "Multiplayer",
+    "subtitle": "Batalhas livres com 3-4 decks controlados por IA",
+    "selectDecks": "Selecionar Decks (3-4)",
+    "newGame": "Novo Jogo",
+    "difficulty": "Dificuldade",
+    "difficulty_basic": "Basico",
+    "difficulty_intermediate": "Intermediario",
+    "difficulty_expert": "Especialista",
+    "running": "Jogo multiplayer em andamento...",
+    "winner": "Vencedor",
+    "winnerLabel": "VENCEDOR",
+    "players": "Jogadores",
+    "totalTurns": "Turnos Totais",
+    "playerSummary": "Resumo dos Jogadores",
+    "life": "Vida",
+    "eliminatedAt": "Eliminado",
+    "eliminationOrder": "Ordem de Eliminacao"
   },
   "arena": {
     "title": "Arena",

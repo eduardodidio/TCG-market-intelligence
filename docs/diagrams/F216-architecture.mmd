@@ -1,0 +1,40 @@
+graph TB
+    subgraph "Backend - Game Engine"
+        triggers["triggers.py<br/>Trigger Parser<br/>(ETB, dies, attacks, damage, upkeep)"]
+        static["static_abilities.py<br/>Static Buff Parser<br/>(lord, anthem, keyword grant)"]
+        keywords["keywords.py<br/>Combat Keywords"]
+        duel["duel_engine.py<br/>2P Combat + Triggers + Statics"]
+        multi["multiplayer_engine.py<br/>N-Player FFA<br/>(3-4 players)"]
+        ai["ai_player.py<br/>Expert AI<br/>(basic/intermediate/expert)"]
+        matchup["matchup_analyzer.py<br/>Win Matrix + Meta Scores"]
+        arena["arena.py<br/>Play-by-Play + Summary"]
+        tournament["tournament.py<br/>Round-Robin + MP Brackets"]
+    end
+
+    subgraph "API Layer"
+        duelapi["duel.py Router<br/>POST /multiplayer<br/>GET /matchups<br/>GET /meta-report<br/>GET /matchups/{deck}/trend"]
+    end
+
+    subgraph "Frontend Pages"
+        matchpage["MatchupMatrixPage<br/>Win Rate Heatmap<br/>Meta Positioning Table"]
+        multipage["MultiplayerPage<br/>FFA Lobby + Results<br/>Elimination Timeline"]
+        duelpage["DuelPage<br/>Trigger Display<br/>Keyword Badges"]
+        leaderboard["LeaderboardPage<br/>Deck Rankings"]
+    end
+
+    triggers --> duel
+    static --> duel
+    keywords --> duel
+    triggers --> ai
+    static --> ai
+    duel --> arena
+    multi --> duelapi
+    matchup --> duelapi
+    ai --> duel
+    ai --> multi
+    arena --> tournament
+    multi --> tournament
+    duelapi --> matchpage
+    duelapi --> multipage
+    duelapi --> duelpage
+    duelapi --> leaderboard

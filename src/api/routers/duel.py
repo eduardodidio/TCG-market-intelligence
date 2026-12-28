@@ -15,6 +15,7 @@ from src.api.schemas.duel import (
     AIvsAIRequest,
     AIvsAIResponse,
     CombatStateSchema,
+    DeckMetaScoreSchema,
     DeckStatsSchema,
     DeclareAttackersRequest,
     DuelPlayerSchema,
@@ -27,7 +28,12 @@ from src.api.schemas.duel import (
     GameSummarySchema,
     KeyTurnSchema,
     LeaderboardEntrySchema,
+    MatchupCellSchema,
+    MatchupMatrixResponse,
     MatchupResultSchema,
+    MetaReportResponse,
+    MultiplayerResultSchema,
+    MultiplayerStartRequest,
     PlayByPlayEntrySchema,
     PlayerGameStatsSchema,
     ReplayFrameResponse,
@@ -36,6 +42,7 @@ from src.api.schemas.duel import (
     TournamentRequest,
     TournamentResponse,
     TournamentStandingSchema,
+    WinRateTrendSchema,
 )
 from src.api.schemas.envelope import ApiResponse, success_response
 from src.api.schemas.goldfish_interactive import (
@@ -1088,6 +1095,232 @@ def get_game_summary(
     )
 
     return success_response(GameSummaryResponse(summary=schema))
+
+
+# ---------------------------------------------------------------------------
+# Multiplayer endpoint (F216 T09)
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/multiplayer",
+    response_model=ApiResponse[MultiplayerResultSchema],
+)
+def run_multiplayer(
+    req: MultiplayerStartRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Run a 3-4 player AI FFA game."""
+    from src.decks.arena import generate_play_by_play
+    from src.decks.multiplayer_engine import run_ai_multiplayer
+
+    decks_data: list[list[dict]] = []
+    commanders: list[str | None] = []
+    deck_names: list[str] = []
+
+    for deck_id in req.deck_ids:
+        deck_row = repo.get_deck(deck_id)
+        if not deck_row:
+            raise api_error(
+                404,
+                ErrorCode.RESOURCE_NOT_FOUND,
+                f"Deck {deck_id} not found",
+            )
+        cards = _load_deck_cards(repo, deck_id)
+        if not cards:
+            raise api_error(
+                400,
+                ErrorCode.VALIDATION_ERROR,
+                f"Deck {deck_id} is empty",
+            )
+        decks_data.append(cards)
+        commanders.append(_detect_commander(cards))
+        deck_names.append(deck_row.name or f"Deck {deck_id}")
+
+    result = run_ai_multiplayer(
+        decks=decks_data,
+        commanders=commanders,
+        max_turns=req.max_turns,
+        difficulty=req.difficulty,
+    )
+
+    # Generate play-by-play from turn plans
+    pbp = generate_play_by_play(result.turn_plans, deck_names)
+    pbp_schemas = [
+        PlayByPlayEntrySchema(
+            turn=e.turn,
+            player=e.player,
+            player_name=e.player_name,
+            phase=e.phase,
+            description=e.description,
+            decisions=[
+                AIDecisionSchema(
+                    action=d.action,
+                    card_id=d.card_id,
+                    card_name=d.card_name,
+                    target_zone=d.target_zone,
+                    reasoning=d.reasoning,
+                    priority=d.priority,
+                )
+                for d in e.decisions
+            ],
+        )
+        for e in pbp
+    ]
+
+    winner_name = deck_names[result.winner] if 0 <= result.winner < len(deck_names) else "Unknown"
+
+    # Auto-save game result
+    try:
+        for i in range(len(deck_names)):
+            if i == result.winner:
+                continue
+            repo.save_game_result(
+                user_id=user_id,
+                game_type="multiplayer",
+                deck_a_id=req.deck_ids[result.winner],
+                deck_b_id=req.deck_ids[i],
+                deck_a_name=deck_names[result.winner],
+                deck_b_name=deck_names[i],
+                winner_idx=0,
+                kill_method=result.kill_methods[i],
+                total_turns=result.total_turns,
+                difficulty=req.difficulty,
+            )
+    except Exception:
+        logger.warning(
+            "Failed to save multiplayer results",
+            exc_info=True,
+        )
+
+    return success_response(
+        MultiplayerResultSchema(
+            winner=result.winner,
+            winner_deck=winner_name,
+            num_players=result.num_players,
+            total_turns=result.total_turns,
+            elimination_order=result.elimination_order,
+            final_life=result.final_life,
+            kill_methods=result.kill_methods,
+            play_by_play=pbp_schemas,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# Matchup analytics endpoints (F216 T09)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/matchups",
+    response_model=ApiResponse[MatchupMatrixResponse],
+)
+def get_matchup_matrix(
+    min_games: int = 2,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Deck-vs-deck matchup matrix with meta scores."""
+    from src.decks.matchup_analyzer import build_matchup_matrix
+
+    rows = repo.get_game_results(user_id=user_id, limit=5000)
+    matrix = build_matchup_matrix(rows, min_games=min_games)
+
+    return success_response(
+        MatchupMatrixResponse(
+            deck_names=matrix.deck_names,
+            cells=[
+                MatchupCellSchema(
+                    deck_a_name=c.deck_a_name,
+                    deck_b_name=c.deck_b_name,
+                    wins_a=c.wins_a,
+                    wins_b=c.wins_b,
+                    games=c.games,
+                    win_rate_a=c.win_rate_a,
+                )
+                for c in matrix.cells
+            ],
+            meta_scores=[
+                DeckMetaScoreSchema(
+                    deck_name=s.deck_name,
+                    deck_id=s.deck_id,
+                    total_wins=s.total_wins,
+                    total_losses=s.total_losses,
+                    total_games=s.total_games,
+                    win_rate=s.win_rate,
+                    unique_opponents_beaten=s.unique_opponents_beaten,
+                    meta_score=s.meta_score,
+                )
+                for s in matrix.meta_scores
+            ],
+        )
+    )
+
+
+@router.get(
+    "/meta-report",
+    response_model=ApiResponse[MetaReportResponse],
+)
+def get_meta_report_endpoint(
+    min_games: int = 3,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Meta positioning report — decks ranked by meta_score."""
+    from src.decks.matchup_analyzer import get_meta_report
+
+    rows = repo.get_game_results(user_id=user_id, limit=5000)
+    scores = get_meta_report(rows, min_games=min_games)
+
+    return success_response(
+        MetaReportResponse(
+            meta_scores=[
+                DeckMetaScoreSchema(
+                    deck_name=s.deck_name,
+                    deck_id=s.deck_id,
+                    total_wins=s.total_wins,
+                    total_losses=s.total_losses,
+                    total_games=s.total_games,
+                    win_rate=s.win_rate,
+                    unique_opponents_beaten=s.unique_opponents_beaten,
+                    meta_score=s.meta_score,
+                )
+                for s in scores
+            ],
+        )
+    )
+
+
+@router.get(
+    "/matchups/{deck_name}/trend",
+    response_model=ApiResponse[WinRateTrendSchema],
+)
+def get_matchup_trend(
+    deck_name: str,
+    period_days: int = 7,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Win rate trend over time for a specific deck."""
+    from src.decks.matchup_analyzer import calculate_win_rate_trends
+
+    rows = repo.get_game_results(user_id=user_id, limit=5000)
+    trend = calculate_win_rate_trends(
+        rows,
+        deck_name=deck_name,
+        period_days=period_days,
+    )
+
+    return success_response(
+        WinRateTrendSchema(
+            deck_name=trend.deck_name,
+            periods=trend.periods,
+            win_rates=trend.win_rates,
+            game_counts=trend.game_counts,
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
