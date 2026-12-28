@@ -13,6 +13,7 @@ import CombatZone from "../components/goldfish/CombatZone";
 import DuelControls from "../components/goldfish/DuelControls";
 import DuelAuditPanel from "../components/goldfish/DuelAuditPanel";
 import ManaPoolDisplay from "../components/goldfish/ManaPoolDisplay";
+import PhaseIndicator from "../components/goldfish/PhaseIndicator";
 import StackDisplay from "../components/goldfish/StackDisplay";
 
 interface AuditEntry {
@@ -308,6 +309,18 @@ export default function DuelPage() {
               <ManaPoolDisplay pool={opponent.mana_pool} />
             </div>
           )}
+
+          {/* Phase indicator (between boards) */}
+          <div className="flex justify-center px-1">
+            <PhaseIndicator
+              phase={state.phase}
+              manaPoolEmpty={
+                state.mana_enabled && player.mana_pool
+                  ? Object.values(player.mana_pool).every((v) => v === 0)
+                  : undefined
+              }
+            />
+          </div>
 
           {/* Stack (between boards) */}
           {state.stack && !state.stack.is_empty && (

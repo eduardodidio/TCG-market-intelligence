@@ -67,6 +67,9 @@ class CardInstance:
     attached_equipment: list[str] = field(default_factory=list)
     enchanted_by: list[str] = field(default_factory=list)
     equip_cost: str | None = None
+    # F218: battlefield tracking
+    entered_turn: int = 0  # turn number when this entered the battlefield
+    is_token: bool = False  # True for token creatures created by trigger effects
 
     def to_dict(self) -> dict:
         return {
@@ -110,6 +113,8 @@ class CardInstance:
             "attached_equipment": self.attached_equipment,
             "enchanted_by": self.enchanted_by,
             "equip_cost": self.equip_cost,
+            "entered_turn": self.entered_turn,
+            "is_token": self.is_token,
         }
 
 

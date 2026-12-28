@@ -27,6 +27,8 @@ COMBAT_KEYWORDS = {
     "flash",
     "ward",
     "protection",
+    "infect",
+    "toxic",
 }
 
 # Display form -> normalised form

@@ -35,8 +35,38 @@ _CREATURE_RE = re.compile(r"\bCreature\b", re.IGNORECASE)
 
 
 # ---------------------------------------------------------------------------
+# Phase transition helper (T11 — F218)
+# ---------------------------------------------------------------------------
+
+
+def _transition_phase(state: "DuelState", new_phase: Phase) -> None:
+    """Move to a new game phase, emptying mana pools per MTG rule 500.4.
+
+    When a step or phase ends, any unused mana left in a player's mana pool
+    empties.  Only active when ``state.mana_enabled`` is True — otherwise
+    the phase changes but pools are untouched (backward compat).
+    """
+    game = state.game
+    old_phase = game.phase
+
+    if old_phase == new_phase:
+        return
+
+    # Empty mana pools for all players on phase transition
+    if state.mana_enabled:
+        for player_idx in range(len(game.players)):
+            empty_mana_pool(game, player_idx)
+
+    game.phase = new_phase
+    _log(game, "phase_transition", details=f"{old_phase.value} -> {new_phase.value}")
+
+
+# ---------------------------------------------------------------------------
 # Trigger helpers (T05 — F216)
 # ---------------------------------------------------------------------------
+
+
+_trigger_depth: int = 0
 
 
 def _fire_triggers(
@@ -45,19 +75,36 @@ def _fire_triggers(
     card: CardInstance,
     player_idx: int,
 ) -> None:
-    """Fire triggers of *event_name* on *card* and apply effects."""
-    from src.decks.triggers import TriggerEvent, resolve_triggers
+    """Fire triggers of *event_name* on *card* and apply effects.
 
+    Uses normalize_event for alias support and a global depth counter
+    to prevent infinite trigger loops (capped at MAX_TRIGGER_DEPTH).
+    """
+    global _trigger_depth
+
+    from src.decks.triggers import MAX_TRIGGER_DEPTH, normalize_event, resolve_triggers
+
+    if _trigger_depth >= MAX_TRIGGER_DEPTH:
+        _log(
+            state.game,
+            "trigger_overflow",
+            details=f"Trigger loop guard: depth {_trigger_depth} >= {MAX_TRIGGER_DEPTH}",
+        )
+        return
+
+    _trigger_depth += 1
     try:
-        event = TriggerEvent(event_name)
-    except ValueError:
-        return
+        event = normalize_event(event_name)
+        if event is None:
+            return
 
-    effects = resolve_triggers(event, card, state.game, player_idx)
-    if not effects:
-        return
+        effects = resolve_triggers(event, card, state.game, player_idx)
+        if not effects:
+            return
 
-    _apply_trigger_effects(state, effects, card, player_idx)
+        _apply_trigger_effects(state, effects, card, player_idx)
+    finally:
+        _trigger_depth -= 1
 
 
 def _apply_trigger_effects(
@@ -96,17 +143,19 @@ def _apply_trigger_effects(
             _log(game, "trigger", player=player_idx, card_name=source.name, details=msg)
 
         elif effect_type == "create_token":
-            import uuid
-
-            token = CardInstance(
-                instance_id=str(uuid.uuid4())[:8],
-                name=f"{value}/{secondary} Token",
-                type_line="Creature Token",
-                power=str(value),
-                toughness=str(secondary),
-                cmc=0,
+            # Extract optional details from the effect descriptor
+            token_type = eff.get("type_line", "Creature Token")
+            token_keywords = set(eff.get("keywords", []))
+            token_name = eff.get("token_name", f"{value}/{secondary} Token")
+            create_token_on_battlefield(
+                state,
+                player_idx,
+                name=token_name,
+                power=value,
+                toughness=secondary,
+                type_line=token_type,
+                keywords=token_keywords,
             )
-            player.battlefield.append(token)
             _log(
                 game,
                 "trigger",
@@ -126,9 +175,14 @@ def _apply_trigger_effects(
             )
 
         elif effect_type == "destroy":
-            # Destroy highest-power opponent creature
+            # Destroy highest-power opponent creature (skip hexproof/shroud)
             opp_creatures = [
-                c for c in opponent.battlefield if c.type_line and _CREATURE_RE.search(c.type_line)
+                c
+                for c in opponent.battlefield
+                if c.type_line
+                and _CREATURE_RE.search(c.type_line)
+                and not _has_keyword(c, "hexproof")
+                and not _has_keyword(c, "shroud")
             ]
             if opp_creatures:
                 target = max(opp_creatures, key=lambda c: _get_power(c))
@@ -142,15 +196,14 @@ def _apply_trigger_effects(
                 )
 
         elif effect_type == "pump":
-            # Temporary buff via counters (simplified)
-            source.counters["pump_power"] = source.counters.get("pump_power", 0) + value
-            source.counters["pump_toughness"] = source.counters.get("pump_toughness", 0) + secondary
+            # Persistent +1/+1 counters
+            source.counters["+1/+1"] = source.counters.get("+1/+1", 0) + value
             _log(
                 game,
                 "trigger",
                 player=player_idx,
                 card_name=source.name,
-                details=f"Trigger: {source.name} — +{value}/+{secondary} until end of turn",
+                details=f"Trigger: {source.name} — +{value}/+{secondary} counters",
             )
 
         elif effect_type == "mill":
@@ -165,6 +218,99 @@ def _apply_trigger_effects(
                 card_name=source.name,
                 details=f"Trigger: {source.name} — mill {value} card(s)",
             )
+
+        elif effect_type == "win_game":
+            # Check conditional: if trigger has a value > 0, it's a life threshold
+            if value and value > 0:
+                if player.life < value:
+                    _log(
+                        game,
+                        "trigger",
+                        player=player_idx,
+                        card_name=source.name,
+                        details=f"Trigger: {source.name} — win not met "
+                        f"(life {player.life} < {value})",
+                    )
+                    continue  # Condition not met, skip
+            state.winner = player_idx
+            state.game_over = True
+            game.game_over = True
+            game.winner = player_idx
+            _log(
+                game,
+                "game_over",
+                player=player_idx,
+                details=f"{source.name} — Player {player_idx} wins the game!",
+            )
+            return  # Game is over, no more effects
+
+        elif effect_type == "lose_game":
+            state.winner = opponent_idx
+            state.game_over = True
+            game.game_over = True
+            game.winner = opponent_idx
+            _log(
+                game,
+                "game_over",
+                player=player_idx,
+                details=f"{source.name} — Player {player_idx} loses the game!",
+            )
+            return  # Game is over, no more effects
+
+    # Run state-based actions after trigger effects resolve
+    _check_state_based_actions(state)
+
+
+# ---------------------------------------------------------------------------
+# State-Based Actions (T03 — F218)
+# ---------------------------------------------------------------------------
+
+
+def _check_state_based_actions(state: "DuelState") -> list[dict]:
+    """Check and apply state-based actions.
+
+    - Creatures with toughness <= 0 are destroyed
+    - Tokens in graveyard/exile cease to exist (removed)
+    Called after trigger resolution, combat damage, counter changes.
+    Returns a list of actions taken (for logging).
+    """
+    game = state.game
+    actions: list[dict] = []
+
+    # Compute buff maps for accurate toughness
+    from src.decks.static_abilities import calculate_static_buffs
+
+    for player_idx, player in enumerate(game.players):
+        buff_map = calculate_static_buffs(player.battlefield, player_idx)
+        _merge_buff_map(buff_map, apply_equipment_buffs(player.battlefield, player_idx))
+        _merge_buff_map(buff_map, apply_aura_buffs(player.battlefield, player_idx))
+
+        to_destroy: list[str] = []
+        for card in player.battlefield:
+            if _is_creature(card):
+                toughness = _get_toughness(card, buff_map)
+                # _get_toughness already includes +1/+1 and -1/-1 counters
+                if toughness <= 0:
+                    to_destroy.append(card.instance_id)
+                    actions.append(
+                        {"action": "sba_destroy", "card": card.name, "reason": "toughness_zero"}
+                    )
+
+        for cid in to_destroy:
+            _destroy_creature(player, cid, game, player_idx, duel_state=state)
+
+    # Token cleanup: remove tokens from graveyard and exile
+    for player in game.players:
+        removed_gy = [c for c in player.graveyard if getattr(c, "is_token", False)]
+        removed_ex = [c for c in player.exile if getattr(c, "is_token", False)]
+        for c in removed_gy:
+            actions.append({"action": "sba_token_cleanup", "card": c.name, "zone": "graveyard"})
+        for c in removed_ex:
+            actions.append({"action": "sba_token_cleanup", "card": c.name, "zone": "exile"})
+        player.graveyard = [c for c in player.graveyard if not getattr(c, "is_token", False)]
+        player.exile = [c for c in player.exile if not getattr(c, "is_token", False)]
+
+    return actions
 
 
 # ---------------------------------------------------------------------------
@@ -205,6 +351,61 @@ def _is_creature(card: CardInstance) -> bool:
     return bool(card.type_line and _CREATURE_RE.search(card.type_line))
 
 
+# ---------------------------------------------------------------------------
+# Counter manipulation utilities
+# ---------------------------------------------------------------------------
+
+
+def add_counters(card: CardInstance, counter_type: str, count: int = 1) -> None:
+    """Add counters to a card. E.g., add_counters(card, "+1/+1", 2)."""
+    card.counters[counter_type] = card.counters.get(counter_type, 0) + count
+
+
+def remove_counters(card: CardInstance, counter_type: str, count: int = 1) -> None:
+    """Remove counters from a card. Can't go below 0."""
+    current = card.counters.get(counter_type, 0)
+    card.counters[counter_type] = max(0, current - count)
+    if card.counters[counter_type] == 0:
+        del card.counters[counter_type]
+
+
+# ---------------------------------------------------------------------------
+# Token creation utility
+# ---------------------------------------------------------------------------
+
+
+def create_token_on_battlefield(
+    state: "DuelState",
+    player_idx: int,
+    name: str,
+    power: int,
+    toughness: int,
+    type_line: str = "Creature Token",
+    keywords: set[str] | None = None,
+) -> CardInstance:
+    """Create a token creature and place it on the battlefield.
+
+    Returns the created CardInstance for further manipulation.
+    """
+    import uuid
+
+    game = state.game
+    token = CardInstance(
+        instance_id=str(uuid.uuid4())[:8],
+        name=name,
+        type_line=type_line,
+        power=str(power),
+        toughness=str(toughness),
+        cmc=0,
+        is_token=True,
+        entered_turn=game.turn,
+        keywords=keywords or set(),
+    )
+    game.players[player_idx].battlefield.append(token)
+    _fire_triggers(state, "etb", token, player_idx)
+    return token
+
+
 _BuffMap = dict[str, tuple[int, int, set[str]]]
 
 
@@ -213,9 +414,14 @@ def _get_power(card: CardInstance, buff_map: _BuffMap | None = None) -> int:
         base = int(card.power) if card.power else 0
     except ValueError:
         base = 0
+    # +1/+1 and -1/-1 counters
+    base += card.counters.get("+1/+1", 0)
+    base -= card.counters.get("-1/-1", 0)
+    # Temporary pump counters (cleared at end of turn)
+    base += card.counters.get("pump_power", 0)
     if buff_map and card.instance_id in buff_map:
         base += buff_map[card.instance_id][0]
-    return base
+    return max(0, base)  # Power can't go below 0
 
 
 def _get_toughness(card: CardInstance, buff_map: _BuffMap | None = None) -> int:
@@ -223,9 +429,14 @@ def _get_toughness(card: CardInstance, buff_map: _BuffMap | None = None) -> int:
         base = int(card.toughness) if card.toughness else 0
     except ValueError:
         base = 0
+    # +1/+1 and -1/-1 counters
+    base += card.counters.get("+1/+1", 0)
+    base -= card.counters.get("-1/-1", 0)
+    # Temporary pump counters (cleared at end of turn)
+    base += card.counters.get("pump_toughness", 0)
     if buff_map and card.instance_id in buff_map:
         base += buff_map[card.instance_id][1]
-    return base
+    return base  # Toughness CAN go below 0 (triggers SBA)
 
 
 def _has_keyword(card: CardInstance, keyword: str, buff_map: _BuffMap | None = None) -> bool:
@@ -235,6 +446,67 @@ def _has_keyword(card: CardInstance, keyword: str, buff_map: _BuffMap | None = N
     if buff_map and card.instance_id in buff_map:
         return keyword in buff_map[card.instance_id][2]
     return False
+
+
+def _validate_target(
+    state: "DuelState",
+    target_id: str,
+    targeting_player_idx: int,
+    target_player_idx: int | None = None,
+) -> bool:
+    """Check if a target is legal. Returns False if target has hexproof
+    and targeting player is an opponent, or if target has shroud.
+
+    target_player_idx: if None, searches all players' battlefields.
+    """
+    game = state.game
+
+    # Find the target card and its controller
+    target = None
+    controller_idx = None
+    if target_player_idx is not None:
+        target = _find_on_battlefield(game.players[target_player_idx], target_id)
+        controller_idx = target_player_idx
+    else:
+        for pidx, player in enumerate(game.players):
+            target = _find_on_battlefield(player, target_id)
+            if target:
+                controller_idx = pidx
+                break
+
+    if target is None:
+        return False  # Target not found
+
+    # Shroud: cannot be targeted by anyone (including controller)
+    if _has_keyword(target, "shroud"):
+        return False
+
+    # Hexproof: cannot be targeted by opponents
+    if _has_keyword(target, "hexproof") and controller_idx != targeting_player_idx:
+        return False
+
+    # Ward: opponent targeting costs extra mana (V1: log warning, don't enforce)
+    if _has_keyword(target, "ward") and controller_idx != targeting_player_idx:
+        _log(
+            game,
+            "ward_warning",
+            player=targeting_player_idx,
+            details=f"Ward on {target.name} — cost not enforced in V1",
+        )
+
+    return True
+
+
+def _has_summoning_sickness(card: CardInstance, current_turn: int) -> bool:
+    """Check if a creature has summoning sickness.
+
+    A creature has summoning sickness if it entered the battlefield on the
+    current turn and does not have haste.  Cards with ``entered_turn == 0``
+    (legacy/default) are assumed to have been around long enough.
+    """
+    if _has_keyword(card, "haste"):
+        return False
+    return getattr(card, "entered_turn", 0) >= current_turn
 
 
 def _defending_player_idx(state: DuelState) -> int:
@@ -338,6 +610,14 @@ def advance_turn(state: DuelState) -> DuelState:
     # Untap all permanents for the new active player
     for card in player.battlefield:
         card.tapped = False
+        # Clear temporary pump effects from previous turn
+        card.counters.pop("pump_power", None)
+        card.counters.pop("pump_toughness", None)
+
+    # Fire upkeep triggers for all permanents of the active player
+    for bf_card in list(player.battlefield):
+        _fire_triggers(state, "upkeep", bf_card, game.active_player)
+    _check_state_based_actions(state)
 
     # Draw a card
     if player.library:
@@ -352,12 +632,19 @@ def advance_turn(state: DuelState) -> DuelState:
             details=f"Turn {game.turn}: Player {game.active_player} untaps, draws {card.name}",
         )
     else:
+        # Decked out — player loses for failing to draw
+        opponent_idx = 1 - game.active_player
+        state.winner = opponent_idx
+        state.game_over = True
+        game.game_over = True
+        game.winner = opponent_idx
         _log(
             game,
-            "next_turn",
+            "game_over",
             player=game.active_player,
-            details=f"Turn {game.turn}: Player {game.active_player} untaps, library empty",
+            details=f"Player {game.active_player} cannot draw — decked out!",
         )
+        return state
 
     return state
 
@@ -377,6 +664,13 @@ def cast_spell_on_stack(
     """Cast a spell, putting it on the stack instead of immediately resolving.
 
     If stack is disabled (None), falls through to immediate cast via game_actions.
+
+    .. note::
+       TODO: When targeted removal resolves, validate hexproof.
+       For now, hexproof is enforced at:
+       1. attach_aura (aura cannot enchant opponent's hexproof creature)
+       2. attach_equipment (shroud blocks even own targeting)
+       3. trigger effects (destroy skips hexproof/shroud)
     """
     game = state.game
 
@@ -592,6 +886,7 @@ def resolve_top_of_stack(state: DuelState) -> dict:
             )
         else:
             # Permanents enter the battlefield
+            card.entered_turn = game.turn
             game.players[item.controller].battlefield.append(card)
             _log(
                 game,
@@ -601,7 +896,7 @@ def resolve_top_of_stack(state: DuelState) -> dict:
                 details=f"{card.name} resolves (enters battlefield)",
             )
             # Fire ETB triggers
-            _fire_triggers(state, "enters_the_battlefield", card, item.controller)
+            _fire_triggers(state, "etb", card, item.controller)
     elif item.item_type == StackItemType.ABILITY:
         _log(
             game,
@@ -625,7 +920,7 @@ def declare_attackers(state: DuelState, attacker_ids: list[str]) -> DuelState:
 
     if not attacker_ids:
         state.combat = CombatState(attackers=[])
-        game.phase = Phase.COMBAT_ATTACKERS
+        _transition_phase(state, Phase.COMBAT_ATTACKERS)
         return state
 
     # Validate each attacker
@@ -638,6 +933,18 @@ def declare_attackers(state: DuelState, attacker_ids: list[str]) -> DuelState:
             raise ValueError(f"Card {card.name} ({aid}) is not a creature")
         if card.tapped:
             raise ValueError(f"Card {card.name} ({aid}) is already tapped")
+
+        # Summoning sickness: cannot attack unless has haste or entered before this turn
+        if _has_summoning_sickness(card, game.turn):
+            raise ValueError(
+                f"Card {card.name} ({aid}) has summoning sickness "
+                f"(entered turn {card.entered_turn}, current turn {game.turn})"
+            )
+
+        # Defender: cannot attack
+        if _has_keyword(card, "defender"):
+            raise ValueError(f"Card {card.name} ({aid}) has defender and cannot attack")
+
         valid_ids.append(aid)
 
     # Tap attackers (vigilance creatures don't tap)
@@ -647,7 +954,7 @@ def declare_attackers(state: DuelState, attacker_ids: list[str]) -> DuelState:
             card.tapped = True
 
     state.combat = CombatState(attackers=valid_ids)
-    game.phase = Phase.COMBAT_ATTACKERS
+    _transition_phase(state, Phase.COMBAT_ATTACKERS)
 
     names = [c.name for c in active.battlefield if c.instance_id in valid_ids]
     _log(
@@ -724,7 +1031,7 @@ def declare_blockers(
             )
 
     state.combat.blockers = blocker_assignments
-    game.phase = Phase.COMBAT_BLOCKERS
+    _transition_phase(state, Phase.COMBAT_BLOCKERS)
 
     block_count = sum(len(v) for v in blocker_assignments.values())
     _log(
@@ -812,7 +1119,8 @@ def resolve_combat(state: DuelState) -> DuelState:
                 blockers_alive = [(bid, b) for bid, b in blockers if b is not None]
 
                 if not blockers_alive:
-                    if atk_has_fs:
+                    # Blockers already dead — only trample carries over
+                    if atk_has_fs and _has_keyword(attacker, "trample", buff_active):
                         atk_pow = _get_power(attacker, buff_active)
                         _deal_combat_damage_to_player(
                             state,
@@ -883,15 +1191,17 @@ def resolve_combat(state: DuelState) -> DuelState:
             blockers_alive = [(bid, b) for bid, b in blockers if b is not None]
 
             if not blockers_alive:
-                if not atk_dealt_in_fs or atk_has_ds:
-                    atk_pow = _get_power(attacker, buff_active)
-                    _deal_combat_damage_to_player(
-                        state,
-                        defending_idx,
-                        atk_pow,
-                        attacker,
-                        active_idx,
-                    )
+                # Blockers died in first-strike. Only trample carries over.
+                if _has_keyword(attacker, "trample", buff_active):
+                    if not atk_dealt_in_fs or atk_has_ds:
+                        atk_pow = _get_power(attacker, buff_active)
+                        _deal_combat_damage_to_player(
+                            state,
+                            defending_idx,
+                            atk_pow,
+                            attacker,
+                            active_idx,
+                        )
                 continue
 
             # Log the combat — include attacker keywords if any
@@ -968,7 +1278,7 @@ def resolve_combat(state: DuelState) -> DuelState:
 
     state.combat.damage_dealt = True
     state.combat = None
-    game.phase = Phase.MAIN2
+    _transition_phase(state, Phase.MAIN2)
 
     # Check win condition after combat
     check_win_condition(state)
@@ -981,6 +1291,7 @@ def check_win_condition(state: DuelState) -> DuelState:
 
     Loss conditions:
       - Life <= 0
+      - Poison counters >= 10
       - Commander damage from a single commander >= 21
     """
     game = state.game
@@ -1000,6 +1311,23 @@ def check_win_condition(state: DuelState) -> DuelState:
                 "game_over",
                 player=player_idx,
                 details=f"Player {player_idx} life is {player.life} — Player {opponent_idx} wins!",
+            )
+            return state
+
+        # Poison check
+        if player.poison >= 10:
+            state.winner = opponent_idx
+            state.game_over = True
+            game.game_over = True
+            game.winner = opponent_idx
+            _log(
+                game,
+                "game_over",
+                player=player_idx,
+                details=(
+                    f"Player {player_idx} has {player.poison} poison counters "
+                    f"— Player {opponent_idx} wins!"
+                ),
             )
             return state
 
@@ -1051,11 +1379,28 @@ def attach_aura(
 
     # Find target (can be on any player's battlefield)
     target = None
-    for p in game.players:
+    target_controller = None
+    for pidx, p in enumerate(game.players):
         target = _find_on_battlefield(p, target_id)
         if target:
+            target_controller = pidx
             break
     if target is None:
+        return False
+
+    # Hexproof / shroud check: aura caster cannot target opponent's hexproof
+    # creature, and nobody can target a shroud creature
+    if not _validate_target(state, target_id, player_idx, target_controller):
+        # Aura fizzles — move to graveyard
+        player.battlefield = [c for c in player.battlefield if c.instance_id != aura_id]
+        player.graveyard.append(aura)
+        _log(
+            game,
+            "aura_fizzle",
+            player=player_idx,
+            card_name=aura.name,
+            details=f"{aura.name} fizzles — {target.name} cannot be targeted",
+        )
         return False
 
     # Validate attachment
@@ -1098,6 +1443,10 @@ def attach_equipment(
 
     target = _find_on_battlefield(player, target_id)
     if target is None or not _is_creature(target):
+        return False
+
+    # Shroud blocks even own targeting; hexproof allows own targeting
+    if not _validate_target(state, target_id, player_idx, player_idx):
         return False
 
     # Pay equip cost if mana enabled
@@ -1300,6 +1649,7 @@ def _assign_attacker_damage_to_blockers(
     has_trample = _has_keyword(attacker, "trample", buff_atk)
     has_deathtouch = _has_keyword(attacker, "deathtouch", buff_atk)
     has_lifelink = _has_keyword(attacker, "lifelink", buff_atk)
+    has_infect = _has_keyword(attacker, "infect", buff_atk)
     game = state.game
 
     remaining_damage = attacker_power
@@ -1318,8 +1668,16 @@ def _assign_attacker_damage_to_blockers(
         remaining_damage -= damage_to_blocker
         total_lifelink_damage += damage_to_blocker
 
-        # Check if blocker is destroyed
-        is_lethal = has_deathtouch or (damage_to_blocker >= blocker_toughness)
+        if has_infect:
+            # Infect: -1/-1 counters instead of regular damage to creatures
+            blocker.counters["-1/-1"] = blocker.counters.get("-1/-1", 0) + damage_to_blocker
+            # SBA will destroy the creature if toughness goes to 0
+            new_toughness = _get_toughness(blocker, buff_def)
+            is_lethal = has_deathtouch or (new_toughness <= 0)
+        else:
+            # Check if blocker is destroyed (normal damage)
+            is_lethal = has_deathtouch or (damage_to_blocker >= blocker_toughness)
+
         if is_lethal and not _has_keyword(blocker, "indestructible", buff_def):
             destroyed.append(bid)
 
@@ -1329,19 +1687,34 @@ def _assign_attacker_damage_to_blockers(
         # Use low-level damage (not _deal_combat_damage_to_player) to avoid
         # double-counting lifelink — we handle lifelink for ALL damage below.
         player = game.players[defending_idx]
-        player.life -= remaining_damage
-        _log(
-            game,
-            "combat_damage",
-            player=defending_idx,
-            card_name=attacker.name,
-            card_id=attacker.instance_id,
-            details=(
-                f"{attacker.name} (trample) tramples {remaining_damage} damage to "
-                f"Player {defending_idx} (life: {player.life})"
-            ),
-        )
-        # Track commander damage for trample
+        if has_infect:
+            # Infect trample: poison instead of life loss
+            player.poison += remaining_damage
+            _log(
+                game,
+                "combat_damage",
+                player=defending_idx,
+                card_name=attacker.name,
+                card_id=attacker.instance_id,
+                details=(
+                    f"{attacker.name} (infect, trample) tramples {remaining_damage} poison to "
+                    f"Player {defending_idx} (poison: {player.poison})"
+                ),
+            )
+        else:
+            player.life -= remaining_damage
+            _log(
+                game,
+                "combat_damage",
+                player=defending_idx,
+                card_name=attacker.name,
+                card_id=attacker.instance_id,
+                details=(
+                    f"{attacker.name} (trample) tramples {remaining_damage} damage to "
+                    f"Player {defending_idx} (life: {player.life})"
+                ),
+            )
+        # Track commander damage for trample (regardless of infect)
         if attacker.is_commander:
             cmd_key = attacker.name
             current = player.commander_damage.get(cmd_key, 0)
@@ -1372,25 +1745,57 @@ def _deal_combat_damage_to_player(
     source: CardInstance,
     source_player_idx: int,
 ) -> None:
-    """Deal combat damage to a player, handling lifelink and commander tracking."""
+    """Deal combat damage to a player, handling infect, toxic, lifelink, commander."""
     if damage <= 0:
         return
 
     game = state.game
     player = game.players[target_player_idx]
-    player.life -= damage
+    has_infect = _has_keyword(source, "infect")
+    has_toxic = _has_keyword(source, "toxic")
 
-    _log(
-        game,
-        "combat_damage",
-        player=target_player_idx,
-        card_name=source.name,
-        card_id=source.instance_id,
-        details=(
-            f"{source.name} deals {damage} damage to Player {target_player_idx} "
-            f"(life: {player.life})"
-        ),
-    )
+    if has_infect:
+        # Infect: damage to players gives poison counters instead of life loss
+        player.poison += damage
+        _log(
+            game,
+            "combat_damage",
+            player=target_player_idx,
+            card_name=source.name,
+            card_id=source.instance_id,
+            details=(
+                f"{source.name} (infect) deals {damage} poison to Player {target_player_idx} "
+                f"(poison: {player.poison})"
+            ),
+        )
+    else:
+        # Normal damage reduces life
+        player.life -= damage
+        _log(
+            game,
+            "combat_damage",
+            player=target_player_idx,
+            card_name=source.name,
+            card_id=source.instance_id,
+            details=(
+                f"{source.name} deals {damage} damage to Player {target_player_idx} "
+                f"(life: {player.life})"
+            ),
+        )
+        # Toxic: combat damage to player ALSO gives 1 poison (does not replace damage)
+        if has_toxic:
+            player.poison += 1
+            _log(
+                game,
+                "combat_damage",
+                player=target_player_idx,
+                card_name=source.name,
+                card_id=source.instance_id,
+                details=(
+                    f"{source.name} (toxic) gives 1 poison to Player {target_player_idx} "
+                    f"(poison: {player.poison})"
+                ),
+            )
 
     # Lifelink: controller gains life for damage dealt to player
     if _has_keyword(source, "lifelink"):

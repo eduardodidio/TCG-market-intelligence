@@ -1,0 +1,58 @@
+flowchart TD
+    A[Player Casts Creature Spell] --> B[Spell Resolves<br/>Creature Enters Battlefield]
+    B --> C[entered_turn Set to Current Turn]
+    C --> D{Has ETB Triggers?}
+    D -- Yes --> E[_fire_triggers ETB<br/>normalize_event + resolve]
+    D -- No --> G[Continue Turn]
+    E --> F{Effect Type?}
+    F -- DRAW --> F1[Player Draws Cards]
+    F -- TOKEN --> F2[create_token_on_battlefield]
+    F -- DAMAGE --> F3[Deal Damage to Target]
+    F -- LIFE --> F4[Gain / Lose Life]
+    F -- PUMP --> F5[Add +1/+1 Counters]
+    F -- DESTROY --> F6[Destroy Target Permanent]
+    F1 & F3 & F4 & F5 & F6 --> SBA1[_check_state_based_actions<br/>Toughness <= 0 destroyed]
+    F2 --> T1{Token Has ETB?}
+    T1 -- Yes --> T2[Fire Token ETB<br/>Loop Guard Protects]
+    T1 -- No --> SBA1
+    T2 --> SBA1
+    SBA1 --> G
+
+    G --> H[Opponent Turn Begins<br/>Upkeep Phase]
+    H --> I{Has Upkeep Triggers?}
+    I -- Yes --> J[_fire_triggers UPKEEP<br/>draw, gain life, etc.]
+    I -- No --> K[Main Phase]
+    J --> SBA2[_check_state_based_actions]
+    SBA2 --> K
+
+    K --> L[Player Declares Attackers]
+    L --> M{Summoning Sickness?}
+    M -- Yes, entered this turn --> N[Cannot Attack<br/>Creature Stays Back]
+    M -- No --> O{Has Defender?}
+    O -- Yes --> N
+    O -- No --> P[Creature Attacks<br/>Attack Triggers Fire]
+    P --> Q{Attack Trigger Effects?}
+    Q -- PUMP --> Q1[Add +1/+1 Counters<br/>Before Damage]
+    Q -- Other --> Q2[Apply Effect]
+    Q1 & Q2 --> R[Combat Damage Resolution]
+
+    R --> S{Combat Keywords Applied}
+    S --> S1[First Strike / Double Strike<br/>Two-Phase Damage]
+    S --> S2[Trample<br/>Overflow to Defending Player]
+    S --> S3[Lifelink<br/>Controller Gains Life]
+    S --> S4[Deathtouch<br/>Any Damage is Lethal]
+    S1 & S2 & S3 & S4 --> SBA3[_check_state_based_actions]
+
+    SBA3 --> U{Creatures Died?}
+    U -- Yes --> V[Dies Triggers Fire<br/>draw, tokens, damage, etc.]
+    V --> SBA4[_check_state_based_actions Again]
+    U -- No --> W[End Combat]
+    SBA4 --> W
+
+    W --> X{Equipment / Aura Interactions}
+    X --> Y[_validate_target<br/>Hexproof / Shroud Check]
+    Y --> Z{Target Valid?}
+    Z -- Yes --> AA[attach_aura / attach_equipment<br/>Stat Bonuses Applied]
+    Z -- No, Hexproof --> AB[Attachment Fails<br/>Illegal Target]
+    AA --> AC[End Turn]
+    AB --> AC
