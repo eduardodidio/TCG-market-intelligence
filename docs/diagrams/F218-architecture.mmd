@@ -1,0 +1,73 @@
+graph TB
+    subgraph "Trigger Pipeline"
+        oracle["oracle_text<br/>(card data)"]
+        tparse["triggers.py<br/>parse_triggers()"]
+        tdef["TriggerDef on CardInstance<br/>(ETB, dies, attacks, upkeep)"]
+        fire["duel_engine._fire_triggers()<br/>normalize_event + filter matches"]
+        resolve["resolve_triggers()<br/>loop guard = 100"]
+        apply["_apply_trigger_effects()<br/>DRAW / DAMAGE / TOKEN /<br/>LIFE / DESTROY / PUMP / MILL"]
+    end
+
+    subgraph "Token Creation Flow"
+        tokeff["CREATE_TOKEN effect"]
+        create["create_token_on_battlefield()<br/>CardInstance(is_token=True)"]
+        toketb["ETB triggers fire<br/>(loop guard protects)"]
+    end
+
+    subgraph "Counter System"
+        addctr["+1/+1 counters<br/>add_counters()"]
+        getpow["_get_power() / _get_toughness()<br/>base + counters + buffs"]
+        combat_dmg["Combat Damage<br/>counter-aware P/T"]
+    end
+
+    subgraph "Combat Validation"
+        decl["declare_attackers()"]
+        sick["Summoning Sickness Check<br/>(entered_turn < current_turn)"]
+        defend["Defender Check<br/>_has_keyword('defender')"]
+        kw["_has_keyword()<br/>flying, trample, deathtouch,<br/>lifelink, first strike, etc."]
+        resolve_combat["resolve_combat()<br/>trample overflow<br/>lifelink healing<br/>deathtouch lethal"]
+    end
+
+    subgraph "Targeting & Attachment"
+        validate["_validate_target()"]
+        hexshroud["Hexproof / Shroud Checks<br/>skip if controller differs"]
+        attach["attach_aura() / attach_equipment()<br/>permanent attachment"]
+    end
+
+    subgraph "State-Based Actions"
+        sba["_check_state_based_actions()"]
+        toughcheck["Toughness <= 0?<br/>Destroy creature"]
+        tokclean["Token cleanup<br/>(tokens in graveyard removed)"]
+        diestrg["Dies triggers fire"]
+    end
+
+    oracle --> tparse
+    tparse --> tdef
+    tdef --> fire
+    fire --> resolve
+    resolve --> apply
+
+    apply -->|CREATE_TOKEN| tokeff
+    tokeff --> create
+    create --> toketb
+    toketb --> resolve
+
+    apply -->|PUMP +1/+1| addctr
+    addctr --> getpow
+    getpow --> combat_dmg
+
+    decl --> sick
+    sick --> defend
+    defend --> kw
+    kw --> resolve_combat
+    resolve_combat --> combat_dmg
+
+    validate --> hexshroud
+    hexshroud --> attach
+
+    apply --> sba
+    resolve_combat --> sba
+    sba --> toughcheck
+    sba --> tokclean
+    toughcheck --> diestrg
+    diestrg --> fire
