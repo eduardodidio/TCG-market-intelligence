@@ -14,6 +14,7 @@ from src.api.error_codes import ErrorCode, api_error
 from src.api.schemas.duel import (
     AIvsAIRequest,
     AIvsAIResponse,
+    AttachRequest,
     CombatStateSchema,
     DeckMetaScoreSchema,
     DeckStatsSchema,
@@ -28,6 +29,7 @@ from src.api.schemas.duel import (
     GameSummarySchema,
     KeyTurnSchema,
     LeaderboardEntrySchema,
+    ManaPoolSchema,
     MatchupCellSchema,
     MatchupMatrixResponse,
     MatchupResultSchema,
@@ -39,6 +41,10 @@ from src.api.schemas.duel import (
     ReplayFrameResponse,
     ReplayMetaResponse,
     ReplaySummaryEntry,
+    RespondOnStackRequest,
+    StackItemSchema,
+    StackStateSchema,
+    TapForManaRequest,
     TournamentRequest,
     TournamentResponse,
     TournamentStandingSchema,
@@ -184,6 +190,34 @@ def _duel_state_schema(duel: DuelState, sid: str) -> DuelStateSchema:
         for a in log_entries
     ]
 
+    # F217: Mana pool per player
+    if duel.mana_enabled:
+        for i, ps in enumerate(players):
+            pool = game.players[i].mana_pool
+            ps.mana_pool = ManaPoolSchema(**pool)
+
+    # F217: Stack state
+    stack_schema = None
+    if duel.stack is not None:
+        stack_items = [
+            StackItemSchema(
+                item_id=item.item_id,
+                item_type=item.item_type.value,
+                card_name=item.card_name,
+                controller=item.controller,
+                targets=item.targets,
+                is_counterable=item.is_counterable,
+                mana_cost_str=item.mana_cost_str,
+                details=item.details,
+            )
+            for item in duel.stack.items
+        ]
+        stack_schema = StackStateSchema(
+            items=stack_items,
+            priority_player=duel.stack.priority_player,
+            is_empty=duel.stack.is_empty(),
+        )
+
     return DuelStateSchema(
         session_id=sid,
         turn=game.turn,
@@ -194,6 +228,8 @@ def _duel_state_schema(duel: DuelState, sid: str) -> DuelStateSchema:
         players=players,
         combat=combat_schema,
         action_log=action_log,
+        stack=stack_schema,
+        mana_enabled=duel.mana_enabled,
     )
 
 
@@ -391,7 +427,14 @@ def start_duel(
             400, ErrorCode.VALIDATION_ERROR, "Provide deck_id_b or deck_text_b for AI deck"
         )
 
-    duel = initialize_duel(cards_a, cards_b, commander_a, commander_b)
+    duel = initialize_duel(
+        cards_a,
+        cards_b,
+        commander_a,
+        commander_b,
+        enable_stack=req.enable_stack,
+        enable_mana=req.enable_mana,
+    )
     player_names = [player_a_name, player_b_name]
     deck_ids = [req.deck_id_a, req.deck_id_b if req.deck_id_b else None]
     sid = _store_duel(duel, player_names, deck_ids=deck_ids)
@@ -668,6 +711,93 @@ def concede_duel(
     _save_game_result(sid, user_id, repo)
 
     return success_response(_duel_state_schema(duel, sid))
+
+
+# ---------------------------------------------------------------------------
+# F217: Mana / Stack / Attach endpoints
+# ---------------------------------------------------------------------------
+
+
+@router.post("/{sid}/tap-mana", response_model=ApiResponse[DuelStateSchema])
+def tap_mana_endpoint(
+    sid: str,
+    req: TapForManaRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Tap a land to produce mana (mana ability - immediate)."""
+    from src.decks.game_actions import tap_for_mana
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    color = tap_for_mana(duel.game, req.card_id, duel.game.active_player, req.color_choice)
+    if color is None:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Could not tap card for mana")
+
+    return success_response(_duel_state_schema(duel, sid))
+
+
+@router.post("/{sid}/respond", response_model=ApiResponse[DuelStateSchema])
+def respond_on_stack_endpoint(
+    sid: str,
+    req: RespondOnStackRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Cast an instant-speed spell in response."""
+    from src.decks.duel_engine import respond_with_instant
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    respond_with_instant(duel, req.card_id, duel.game.active_player, req.targets or None)
+    return success_response(_duel_state_schema(duel, sid))
+
+
+@router.post("/{sid}/pass-priority", response_model=ApiResponse[DuelStateSchema])
+def pass_priority_endpoint(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Pass priority. If all pass, top stack item resolves."""
+    from src.decks.duel_engine import pass_priority_action
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    pass_priority_action(duel, duel.game.active_player)
+    return success_response(_duel_state_schema(duel, sid))
+
+
+@router.post("/{sid}/attach", response_model=ApiResponse[dict])
+def attach_permanent_endpoint(
+    sid: str,
+    req: AttachRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Attach equipment or aura to target."""
+    from src.decks.duel_engine import attach_aura, attach_equipment
+
+    duel = _get_duel(sid)
+    if duel is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Duel session not found")
+    if duel.game_over:
+        raise api_error(400, ErrorCode.VALIDATION_ERROR, "Game is already over")
+
+    # Try equipment first, then aura
+    result = attach_equipment(duel, req.source_id, req.target_id, duel.game.active_player)
+    if not result:
+        result = attach_aura(duel, req.source_id, req.target_id, duel.game.active_player)
+
+    return success_response({"attached": result, "state": _duel_state_schema(duel, sid)})
 
 
 # ---------------------------------------------------------------------------

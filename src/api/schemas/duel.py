@@ -10,12 +10,44 @@ from src.api.schemas.goldfish_interactive import (
     CardInstanceSchema,
 )
 
+# ---------------------------------------------------------------------------
+# F217: Mana + Stack schemas
+# ---------------------------------------------------------------------------
+
+
+class ManaPoolSchema(BaseModel):
+    W: int = 0
+    U: int = 0
+    B: int = 0
+    R: int = 0
+    G: int = 0
+    C: int = 0
+
+
+class StackItemSchema(BaseModel):
+    item_id: str
+    item_type: str  # "spell" | "ability"
+    card_name: str
+    controller: int
+    targets: list[str] = []
+    is_counterable: bool = True
+    mana_cost_str: str | None = None
+    details: str = ""
+
+
+class StackStateSchema(BaseModel):
+    items: list[StackItemSchema] = []
+    priority_player: int = 0
+    is_empty: bool = True
+
 
 class DuelStartRequest(BaseModel):
     deck_id_a: int
     deck_id_b: int | None = None
     deck_text_b: str | None = None
     ai_difficulty: str = Field(default="basic", pattern="^(basic|intermediate|expert)$")
+    enable_stack: bool = False
+    enable_mana: bool = False
 
 
 class DuelPlayerSchema(BaseModel):
@@ -27,6 +59,7 @@ class DuelPlayerSchema(BaseModel):
     graveyard: list[CardInstanceSchema] = []
     command_zone: list[CardInstanceSchema] = []
     library_count: int = 0
+    mana_pool: ManaPoolSchema | None = None  # None when mana disabled
 
 
 class CombatStateSchema(BaseModel):
@@ -45,6 +78,8 @@ class DuelStateSchema(BaseModel):
     players: list[DuelPlayerSchema] = []
     combat: CombatStateSchema | None = None
     action_log: list[ActionRecordSchema] = []
+    stack: StackStateSchema | None = None  # None when stack disabled
+    mana_enabled: bool = False
 
 
 class DeclareAttackersRequest(BaseModel):
@@ -61,6 +96,26 @@ class DuelStartResponse(BaseModel):
     session_id: str
     state: DuelStateSchema
     player_names: list[str] = []
+
+
+# ---------------------------------------------------------------------------
+# F217: Mana / Stack / Attach request schemas
+# ---------------------------------------------------------------------------
+
+
+class TapForManaRequest(BaseModel):
+    card_id: str
+    color_choice: str | None = None
+
+
+class RespondOnStackRequest(BaseModel):
+    card_id: str
+    targets: list[str] = []
+
+
+class AttachRequest(BaseModel):
+    source_id: str
+    target_id: str
 
 
 # ---------------------------------------------------------------------------

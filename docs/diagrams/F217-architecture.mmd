@@ -1,0 +1,37 @@
+graph TB
+    subgraph "Backend - New Pure Modules (F217)"
+        mana["mana_system.py<br/>ManaCost Parser<br/>ManaPool + auto_tap"]
+        stack["stack.py<br/>GameStack LIFO<br/>Priority Passing"]
+        perm["permanent_types.py<br/>PermanentInfo Classifier<br/>Attach/Detach Logic"]
+    end
+
+    subgraph "Backend - Existing (Modified)"
+        gs["game_state.py<br/>CardInstance + F217 Fields<br/>(produces_colors, permanent_info)"]
+        ga["game_actions.py<br/>tap_for_mana, auto_tap_and_cast<br/>cast_spell(validate_mana)"]
+        de["duel_engine.py<br/>Stack Resolution + Equip/Aura<br/>Mana Pool Emptying"]
+        ai["ai_player.py<br/>Mana-Aware Casting<br/>Instant Responses"]
+    end
+
+    subgraph "API Layer"
+        api["duel.py Router<br/>POST /tap-mana<br/>POST /respond<br/>POST /pass-priority<br/>POST /attach"]
+    end
+
+    subgraph "Frontend Components"
+        mpool["ManaPoolDisplay<br/>Colored Mana Circles"]
+        stackui["StackDisplay<br/>LIFO Stack + Priority"]
+        permui["PermanentCard<br/>Enchant/Equip Borders"]
+        landbadge["LandColorBadge<br/>Color Production Dots"]
+    end
+
+    mana --> gs
+    mana --> ga
+    stack --> de
+    perm --> gs
+    perm --> de
+    mana --> ai
+    ga --> de
+    de --> api
+    api --> mpool
+    api --> stackui
+    api --> permui
+    api --> landbadge

@@ -1,0 +1,17 @@
+flowchart TD
+    A[Start Duel<br/>enable_stack + enable_mana] --> B[Play Land from Hand]
+    B --> C[Tap Land for Mana<br/>ManaPoolDisplay updates]
+    C --> D{Cast Spell?}
+    D -- Yes --> E[Spell Goes on Stack<br/>StackDisplay shows item]
+    D -- No --> H[Pass to Combat]
+    E --> F{Opponent Responds?}
+    F -- Instant/Counter --> G[Response on Stack<br/>Stack grows LIFO]
+    G --> F
+    F -- Pass Priority --> I[Resolve Top of Stack<br/>LIFO order]
+    I --> J{Stack Empty?}
+    J -- No --> F
+    J -- Yes --> H
+    H --> K[Combat Phase<br/>Equipment + Aura buffs applied]
+    K --> L[End Turn<br/>Mana Pool Empties]
+    L --> M[Opponent Turn<br/>Same flow for AI]
+    M --> B

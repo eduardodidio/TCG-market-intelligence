@@ -195,6 +195,7 @@ class AIPlayer:
 
     def __init__(self, difficulty: str = "basic"):
         self.difficulty = difficulty  # basic, intermediate, expert
+        self.mana_enabled = False  # F217: set from DuelState.mana_enabled
 
     # -------------------------------------------------------------------
     # Mulligan
@@ -341,8 +342,13 @@ class AIPlayer:
         # Score each spell
         scored: list[tuple[CardInstance, int, str]] = []
         for card in spells:
-            if card.cmc > total_mana:
-                continue
+            # Mana-aware castability check (F217)
+            if self.mana_enabled:
+                if not self._can_cast_with_mana(card, player):
+                    continue
+            else:
+                if card.cmc > total_mana:
+                    continue
 
             score = 0
             reason_parts = []
@@ -435,6 +441,140 @@ class AIPlayer:
                 )
 
         return decisions
+
+    # -------------------------------------------------------------------
+    # Mana-aware helpers (F217)
+    # -------------------------------------------------------------------
+
+    def _can_cast_with_mana(self, card: CardInstance, player: PlayerState) -> bool:
+        """Check if the AI can cast a card given current mana state."""
+        if self.mana_enabled:
+            from src.decks.mana_system import auto_tap_lands, parse_mana_cost
+
+            cost = parse_mana_cost(card.mana_cost)
+            lands = [
+                {
+                    "instance_id": c.instance_id,
+                    "type_line": c.type_line,
+                    "oracle_text": c.card_data.get("oracle_text"),
+                    "tapped": c.tapped,
+                }
+                for c in player.battlefield
+                if c.is_land
+            ]
+            return bool(auto_tap_lands(lands, cost))
+        return card.cmc <= _available_mana(player)
+
+    def _plan_instant_responses(
+        self,
+        game: GameState,
+        player_idx: int,
+        stack_items: list,
+    ) -> list[AIDecision]:
+        """Decide whether to respond to stack items with instants.
+
+        Basic: never responds (always passes).
+        Intermediate: responds with counterspells to expensive spells.
+        Expert: evaluates stack context, holds instants for optimal timing.
+        """
+        if self.difficulty == "basic":
+            return []
+
+        player = game.players[player_idx]
+        instants_in_hand = [c for c in player.hand if c.is_instant_speed]
+        if not instants_in_hand:
+            return []
+
+        decisions: list[AIDecision] = []
+
+        # Check top of stack for something worth countering
+        if not stack_items:
+            return []
+
+        top_item = stack_items[-1]  # top of LIFO stack
+        top_cmc = 0
+        if hasattr(top_item, "mana_cost_str") and top_item.mana_cost_str:
+            from src.decks.mana_system import parse_mana_cost
+
+            top_cmc = parse_mana_cost(top_item.mana_cost_str).cmc
+
+        # Intermediate: counter spells with CMC >= 4
+        if self.difficulty == "intermediate":
+            for card in instants_in_hand:
+                oracle = card.card_data.get("oracle_text", "")
+                if "counter target spell" in oracle.lower() and top_cmc >= 4:
+                    # Check if we can pay for the counterspell
+                    if not self._can_cast_with_mana(card, player):
+                        continue
+
+                    decisions.append(
+                        AIDecision(
+                            action="respond_instant",
+                            card_id=card.instance_id,
+                            card_name=card.name,
+                            reasoning=(
+                                f"Counter {top_item.card_name} (CMC {top_cmc}) " f"with {card.name}"
+                            ),
+                            priority=90,
+                        )
+                    )
+                    break  # Only one response at a time
+
+        # Expert: also respond with removal/instants based on threat
+        elif self.difficulty == "expert":
+            for card in instants_in_hand:
+                oracle = card.card_data.get("oracle_text", "")
+                # Counterspells
+                if "counter target spell" in oracle.lower() and top_cmc >= 3:
+                    if self._can_cast_with_mana(card, player):
+                        decisions.append(
+                            AIDecision(
+                                action="respond_instant",
+                                card_id=card.instance_id,
+                                card_name=card.name,
+                                reasoning=(
+                                    f"Counter {top_item.card_name} (CMC {top_cmc}) "
+                                    f"— high-value target"
+                                ),
+                                priority=95,
+                            )
+                        )
+                        break
+                # Instant-speed removal
+                elif _is_removal(card) and card.is_instant_speed:
+                    if self._can_cast_with_mana(card, player):
+                        decisions.append(
+                            AIDecision(
+                                action="respond_instant",
+                                card_id=card.instance_id,
+                                card_name=card.name,
+                                reasoning=f"Respond with removal {card.name}",
+                                priority=80,
+                            )
+                        )
+                        break
+
+        return decisions
+
+    def _should_hold_mana(
+        self,
+        game: GameState,
+        player_idx: int,
+    ) -> bool:
+        """Expert AI: decide whether to leave mana untapped for instant responses."""
+        if self.difficulty != "expert":
+            return False
+
+        player = game.players[player_idx]
+        instants = [c for c in player.hand if c.is_instant_speed]
+        if not instants:
+            return False
+
+        # Check if any instant is affordable
+        cheapest_instant_cmc = min(c.cmc for c in instants)
+        available = _available_mana(player)
+
+        return cheapest_instant_cmc <= available
 
     # -------------------------------------------------------------------
     # Full AI goldfish turn execution
@@ -1566,6 +1706,25 @@ class AIPlayer:
         # 3. Combat (expert: buff-aware trades)
         attack_decisions = self._plan_attacks_expert(player, opponent)
         plan.decisions.extend(attack_decisions)
+
+        # Expert: consider holding mana for instant responses (F217)
+        if self._should_hold_mana(state, player_idx):
+            # Remove lowest-priority spell to keep mana open
+            cast_decisions = [d for d in plan.decisions if d.action == "cast"]
+            if len(cast_decisions) > 1:
+                cast_decisions.sort(key=lambda d: d.priority)
+                lowest = cast_decisions[0]
+                plan.decisions.remove(lowest)
+                plan.decisions.append(
+                    AIDecision(
+                        action="hold_mana",
+                        reasoning=(
+                            f"Holding mana for instant-speed responses "
+                            f"(skipping {lowest.card_name})"
+                        ),
+                        priority=0,
+                    )
+                )
 
         return plan
 

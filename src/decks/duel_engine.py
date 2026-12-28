@@ -14,13 +14,21 @@ from dataclasses import dataclass, field
 
 from src.decks.game_actions import (
     _log,
+    _try_pay_mana,
     build_deck,
+    empty_mana_pool,
 )
 from src.decks.game_state import (
     CardInstance,
     GameState,
     Phase,
     PlayerState,
+)
+from src.decks.stack import (
+    GameStack,
+    StackItemType,
+    create_spell_item,
+    is_counterspell,
 )
 
 _CREATURE_RE = re.compile(r"\bCreature\b", re.IGNORECASE)
@@ -182,6 +190,10 @@ class DuelState:
     turn_order: list[int] = field(default_factory=lambda: [0, 1])
     winner: int | None = None
     game_over: bool = False
+    # F217: Stack + Mana
+    stack: GameStack | None = None
+    mana_enabled: bool = False
+    pending_responses: list[str] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -242,6 +254,8 @@ def initialize_duel(
     commander_b: str | None = None,
     life: int = 40,
     rng=None,
+    enable_stack: bool = False,
+    enable_mana: bool = False,
 ) -> DuelState:
     """Set up a 2-player duel.
 
@@ -291,7 +305,11 @@ def initialize_duel(
 
     _log(game, "duel_start", details="2-player duel initialized, 7 cards drawn each")
 
-    duel = DuelState(game=game)
+    duel = DuelState(
+        game=game,
+        stack=GameStack() if enable_stack else None,
+        mana_enabled=enable_mana,
+    )
     return duel
 
 
@@ -310,6 +328,10 @@ def advance_turn(state: DuelState) -> DuelState:
     game.turn += 1
     game.phase = Phase.MAIN1
     state.combat = None
+
+    # Empty mana pool at turn start (F217)
+    if state.mana_enabled:
+        empty_mana_pool(game, game.active_player)
 
     player = game.players[game.active_player]
 
@@ -338,6 +360,258 @@ def advance_turn(state: DuelState) -> DuelState:
         )
 
     return state
+
+
+# ---------------------------------------------------------------------------
+# Stack + Priority (F217)
+# ---------------------------------------------------------------------------
+
+
+def cast_spell_on_stack(
+    state: DuelState,
+    card_id: str,
+    player_idx: int,
+    from_zone: str = "hand",
+    targets: list[str] | None = None,
+) -> DuelState:
+    """Cast a spell, putting it on the stack instead of immediately resolving.
+
+    If stack is disabled (None), falls through to immediate cast via game_actions.
+    """
+    game = state.game
+
+    if state.stack is None:
+        from src.decks.game_actions import cast_spell
+
+        cast_spell(game, card_id, player_idx, from_zone)
+        return state
+
+    player = game.players[player_idx]
+    zone = getattr(player, from_zone, player.hand)
+
+    # Find the card
+    card = None
+    card_idx = None
+    for i, c in enumerate(zone):
+        if c.instance_id == card_id:
+            card = c
+            card_idx = i
+            break
+    if card is None:
+        return state
+
+    # Pay mana if enabled
+    if state.mana_enabled and not _try_pay_mana(player, card.mana_cost):
+        return state
+
+    # Remove from zone (card is in "limbo" on the stack)
+    zone.pop(card_idx)
+
+    # Create stack item and push
+    item = create_spell_item(
+        {
+            "instance_id": card.instance_id,
+            "name": card.name,
+            "type_line": card.type_line,
+            "oracle_text": card.card_data.get("oracle_text", ""),
+            "mana_cost": card.mana_cost,
+        },
+        player_idx,
+    )
+    if targets:
+        item.targets = targets
+    state.stack.push(item)
+
+    # Store the actual card object for resolution
+    if not hasattr(state, "_stack_cards"):
+        state._stack_cards = {}
+    state._stack_cards[card.instance_id] = card
+
+    # Priority goes to opponent
+    opponent = 1 - player_idx
+    state.stack.reset_priority(opponent)
+
+    _log(
+        game,
+        "cast_on_stack",
+        player=player_idx,
+        card_name=card.name,
+        card_id=card_id,
+        details=f"{card.name} put on the stack (priority to P{opponent})",
+    )
+
+    return state
+
+
+def respond_with_instant(
+    state: DuelState,
+    card_id: str,
+    player_idx: int,
+    targets: list[str] | None = None,
+) -> DuelState:
+    """Cast an instant-speed spell in response to something on the stack."""
+    if state.stack is None:
+        return state
+
+    game = state.game
+    player = game.players[player_idx]
+
+    # Find card in hand
+    card = None
+    card_idx = None
+    for i, c in enumerate(player.hand):
+        if c.instance_id == card_id:
+            card = c
+            card_idx = i
+            break
+    if card is None:
+        return state
+
+    # Must be instant speed
+    if not card.is_instant_speed:
+        return state
+
+    # Must have priority
+    if state.stack.priority_player != player_idx:
+        return state
+
+    # Pay mana if enabled
+    if state.mana_enabled and not _try_pay_mana(player, card.mana_cost):
+        return state
+
+    # Remove from hand
+    player.hand.pop(card_idx)
+
+    item = create_spell_item(
+        {
+            "instance_id": card.instance_id,
+            "name": card.name,
+            "type_line": card.type_line,
+            "oracle_text": card.card_data.get("oracle_text", ""),
+            "mana_cost": card.mana_cost,
+        },
+        player_idx,
+    )
+    if targets:
+        item.targets = targets
+    state.stack.push(item)
+
+    if not hasattr(state, "_stack_cards"):
+        state._stack_cards = {}
+    state._stack_cards[card.instance_id] = card
+
+    opponent = 1 - player_idx
+    state.stack.reset_priority(opponent)
+
+    _log(
+        game,
+        "respond_instant",
+        player=player_idx,
+        card_name=card.name,
+        card_id=card_id,
+        details=f"{card.name} cast in response (priority to P{opponent})",
+    )
+
+    return state
+
+
+def pass_priority_action(state: DuelState, player_idx: int) -> DuelState:
+    """Player passes priority. Resolves top item if all passed."""
+    if state.stack is None:
+        return state
+
+    if state.stack.is_empty():
+        return state
+
+    all_passed = state.stack.pass_priority(player_idx, num_players=2)
+    if all_passed:
+        resolve_top_of_stack(state)
+        # Reset priority to active player for next item
+        if not state.stack.is_empty():
+            state.stack.reset_priority(state.game.active_player)
+
+    return state
+
+
+def resolve_top_of_stack(state: DuelState) -> dict:
+    """Pop and resolve the top item on the stack."""
+    if state.stack is None or state.stack.is_empty():
+        return {"resolved": False}
+
+    game = state.game
+    item = state.stack.pop()
+    stack_cards = getattr(state, "_stack_cards", {})
+    card = stack_cards.pop(item.card_instance_id, None)
+
+    result = {"resolved": True, "card_name": item.card_name, "type": item.item_type.value}
+
+    # Check if this is a counterspell targeting a stack item
+    oracle = ""
+    if card:
+        oracle = card.card_data.get("oracle_text", "")
+
+    if is_counterspell(oracle) and item.targets:
+        # Counter the targeted spell
+        target_id = item.targets[0]
+        countered = None
+        for i, si in enumerate(state.stack.items):
+            if si.item_id == target_id or si.card_instance_id == target_id:
+                countered = state.stack.items.pop(i)
+                break
+        if countered:
+            # Move countered card to graveyard
+            countered_card = stack_cards.pop(countered.card_instance_id, None)
+            if countered_card:
+                game.players[countered.controller].graveyard.append(countered_card)
+            _log(
+                game,
+                "counter",
+                player=item.controller,
+                card_name=item.card_name,
+                details=f"{item.card_name} counters {countered.card_name}",
+            )
+            result["countered"] = countered.card_name
+
+        # Counterspell itself goes to graveyard
+        if card:
+            game.players[item.controller].graveyard.append(card)
+        return result
+
+    if item.item_type == StackItemType.SPELL and card:
+        type_line = card.type_line or ""
+        tl_lower = type_line.lower()
+        if "instant" in tl_lower or "sorcery" in tl_lower:
+            # Instants/sorceries go to graveyard after resolution
+            game.players[item.controller].graveyard.append(card)
+            _log(
+                game,
+                "resolve",
+                player=item.controller,
+                card_name=card.name,
+                details=f"{card.name} resolves (to graveyard)",
+            )
+        else:
+            # Permanents enter the battlefield
+            game.players[item.controller].battlefield.append(card)
+            _log(
+                game,
+                "resolve",
+                player=item.controller,
+                card_name=card.name,
+                details=f"{card.name} resolves (enters battlefield)",
+            )
+            # Fire ETB triggers
+            _fire_triggers(state, "enters_the_battlefield", card, item.controller)
+    elif item.item_type == StackItemType.ABILITY:
+        _log(
+            game,
+            "resolve_ability",
+            player=item.controller,
+            card_name=item.card_name,
+            details=f"Ability resolves: {item.details}",
+        )
+
+    return result
 
 
 def declare_attackers(state: DuelState, attacker_ids: list[str]) -> DuelState:
@@ -483,6 +757,12 @@ def resolve_combat(state: DuelState) -> DuelState:
 
     buff_active = calculate_static_buffs(active.battlefield, active_idx)
     buff_defending = calculate_static_buffs(defender.battlefield, defending_idx)
+
+    # F217: merge equipment + aura buffs
+    _merge_buff_map(buff_active, apply_equipment_buffs(active.battlefield, active_idx))
+    _merge_buff_map(buff_active, apply_aura_buffs(active.battlefield, active_idx))
+    _merge_buff_map(buff_defending, apply_equipment_buffs(defender.battlefield, defending_idx))
+    _merge_buff_map(buff_defending, apply_aura_buffs(defender.battlefield, defending_idx))
 
     if any(v != (0, 0, set()) for v in list(buff_active.values()) + list(buff_defending.values())):
         _log(game, "static_buff", details="Static abilities applied to combat")
@@ -745,6 +1025,238 @@ def check_win_condition(state: DuelState) -> DuelState:
 
 
 # ---------------------------------------------------------------------------
+# Enchantment + Artifact helpers (F217 — T08)
+# ---------------------------------------------------------------------------
+
+
+def attach_aura(
+    state: DuelState,
+    aura_id: str,
+    target_id: str,
+    player_idx: int,
+) -> bool:
+    """Attach an aura on the battlefield to a target permanent."""
+    from src.decks.permanent_types import can_attach_to, classify_permanent
+
+    game = state.game
+    player = game.players[player_idx]
+
+    aura = _find_on_battlefield(player, aura_id)
+    if aura is None:
+        return False
+
+    pinfo = aura.permanent_info
+    if not pinfo.get("is_aura", False):
+        return False
+
+    # Find target (can be on any player's battlefield)
+    target = None
+    for p in game.players:
+        target = _find_on_battlefield(p, target_id)
+        if target:
+            break
+    if target is None:
+        return False
+
+    # Validate attachment
+    source_info = classify_permanent(aura.type_line, aura.card_data.get("oracle_text"))
+    if not can_attach_to(source_info, target.type_line):
+        return False
+
+    aura.attached_to = target_id
+    if aura_id not in target.enchanted_by:
+        target.enchanted_by.append(aura_id)
+
+    _log(
+        game,
+        "attach_aura",
+        player=player_idx,
+        card_name=aura.name,
+        details=f"{aura.name} enchants {target.name}",
+    )
+    return True
+
+
+def attach_equipment(
+    state: DuelState,
+    equipment_id: str,
+    target_id: str,
+    player_idx: int,
+    pay_equip_cost: bool = True,
+) -> bool:
+    """Attach an equipment to a creature. Re-attaches if already on another."""
+    game = state.game
+    player = game.players[player_idx]
+
+    equip = _find_on_battlefield(player, equipment_id)
+    if equip is None:
+        return False
+
+    pinfo = equip.permanent_info
+    if not pinfo.get("is_equipment", False):
+        return False
+
+    target = _find_on_battlefield(player, target_id)
+    if target is None or not _is_creature(target):
+        return False
+
+    # Pay equip cost if mana enabled
+    if pay_equip_cost and state.mana_enabled and equip.equip_cost:
+        if not _try_pay_mana(player, equip.equip_cost):
+            return False
+
+    # Detach from previous target
+    if equip.attached_to:
+        old_target = _find_on_battlefield(player, equip.attached_to)
+        if old_target:
+            old_target.attached_equipment = [
+                eid for eid in old_target.attached_equipment if eid != equipment_id
+            ]
+
+    equip.attached_to = target_id
+    if equipment_id not in target.attached_equipment:
+        target.attached_equipment.append(equipment_id)
+
+    _log(
+        game,
+        "attach_equipment",
+        player=player_idx,
+        card_name=equip.name,
+        details=f"{equip.name} equipped to {target.name}",
+    )
+    return True
+
+
+def detach_on_leave(
+    state: DuelState,
+    leaving_card_id: str,
+    player_idx: int,
+) -> None:
+    """Called when a permanent leaves the battlefield.
+
+    - Auras on this card go to graveyard.
+    - Equipment on this card stays on battlefield (unattached).
+    - If this card IS an aura, it's already leaving.
+    """
+    game = state.game
+    player = game.players[player_idx]
+
+    # Find the card info before it's removed
+    leaving = None
+    for c in player.battlefield:
+        if c.instance_id == leaving_card_id:
+            leaving = c
+            break
+    if leaving is None:
+        # Already removed — check graveyard
+        for c in player.graveyard:
+            if c.instance_id == leaving_card_id:
+                leaving = c
+                break
+    if leaving is None:
+        return
+
+    # Detach equipment from this creature (equipment stays on battlefield)
+    for eid in list(leaving.attached_equipment):
+        equip = _find_on_battlefield(player, eid)
+        if equip:
+            equip.attached_to = None
+    leaving.attached_equipment = []
+
+    # Move auras on this creature to graveyard
+    for aid in list(leaving.enchanted_by):
+        aura = _find_on_battlefield(player, aid)
+        if aura is None:
+            # Check other players
+            for p in game.players:
+                aura = _find_on_battlefield(p, aid)
+                if aura:
+                    break
+        if aura:
+            for p in game.players:
+                for idx, c in enumerate(p.battlefield):
+                    if c.instance_id == aid:
+                        p.battlefield.pop(idx)
+                        p.graveyard.append(c)
+                        break
+    leaving.enchanted_by = []
+
+
+def apply_equipment_buffs(
+    battlefield: list,
+    player_idx: int,
+) -> _BuffMap:
+    """Calculate stat bonuses from equipment for each equipped creature."""
+    from src.decks.permanent_types import get_equipment_bonus
+
+    buffs: _BuffMap = {}
+    for card in battlefield:
+        pinfo = card.permanent_info
+        if not pinfo.get("is_equipment", False):
+            continue
+        if not card.attached_to:
+            continue
+        oracle = card.card_data.get("oracle_text", "")
+        bonus = get_equipment_bonus(oracle)
+        if bonus:
+            tid = card.attached_to
+            existing = buffs.get(tid, (0, 0, set()))
+            kws = set(bonus.get("keywords", []))
+            buffs[tid] = (
+                existing[0] + bonus["power"],
+                existing[1] + bonus["toughness"],
+                existing[2] | kws,
+            )
+    return buffs
+
+
+def apply_aura_buffs(
+    battlefield: list,
+    player_idx: int,
+) -> _BuffMap:
+    """Calculate stat bonuses from auras for each enchanted creature."""
+    import re as _re
+
+    _AURA_BONUS_RE = _re.compile(r"[Ee]nchanted creature gets?\s+\+(\d+)/\+(\d+)")
+    _AURA_KEYWORD_RE = _re.compile(r"[Ee]nchanted creature (?:gets? \+\d+/\+\d+ and )?has\s+(\w+)")
+
+    buffs: _BuffMap = {}
+    for card in battlefield:
+        pinfo = card.permanent_info
+        if not pinfo.get("is_aura", False):
+            continue
+        if not card.attached_to:
+            continue
+        oracle = card.card_data.get("oracle_text", "")
+        tid = card.attached_to
+        existing = buffs.get(tid, (0, 0, set()))
+
+        bonus_match = _AURA_BONUS_RE.search(oracle)
+        p_bonus = int(bonus_match.group(1)) if bonus_match else 0
+        t_bonus = int(bonus_match.group(2)) if bonus_match else 0
+
+        kws: set[str] = set()
+        kw_match = _AURA_KEYWORD_RE.search(oracle)
+        if kw_match:
+            kws.add(kw_match.group(1).lower())
+
+        if p_bonus or t_bonus or kws:
+            buffs[tid] = (
+                existing[0] + p_bonus,
+                existing[1] + t_bonus,
+                existing[2] | kws,
+            )
+    return buffs
+
+
+def _merge_buff_map(target: _BuffMap, source: _BuffMap) -> None:
+    """Merge source buff map into target."""
+    for cid, (p, t, kws) in source.items():
+        existing = target.get(cid, (0, 0, set()))
+        target[cid] = (existing[0] + p, existing[1] + t, existing[2] | kws)
+
+
+# ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
 
@@ -958,6 +1470,8 @@ def _destroy_creature(
             # Fire dies triggers before removing (T05 — F216)
             if duel_state is not None:
                 _fire_triggers(duel_state, "dies", card, player_idx)
+                # F217: detach equipment/auras
+                detach_on_leave(duel_state, instance_id, player_idx)
             player.battlefield.pop(i)
             card.tapped = False
             player.graveyard.append(card)

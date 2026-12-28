@@ -60,6 +60,13 @@ class CardInstance:
     static_abilities: list = field(default_factory=list)  # list[StaticAbilityDef]
     # Card data for enrichment
     card_data: dict[str, Any] = field(default_factory=dict)
+    # F217: Mana + permanent enrichment
+    produces_colors: list[str] = field(default_factory=list)
+    permanent_info: dict = field(default_factory=dict)
+    is_instant_speed: bool = False
+    attached_equipment: list[str] = field(default_factory=list)
+    enchanted_by: list[str] = field(default_factory=list)
+    equip_cost: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -97,6 +104,12 @@ class CardInstance:
                 }
                 for s in self.static_abilities
             ],
+            "produces_colors": self.produces_colors,
+            "permanent_info": self.permanent_info,
+            "is_instant_speed": self.is_instant_speed,
+            "attached_equipment": self.attached_equipment,
+            "enchanted_by": self.enchanted_by,
+            "equip_cost": self.equip_cost,
         }
 
 

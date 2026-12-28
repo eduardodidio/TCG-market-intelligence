@@ -15,12 +15,39 @@ export interface DuelPlayerState {
   graveyard: CardInstance[];
   command_zone: CardInstance[];
   library_count: number;
+  mana_pool?: ManaPool;
 }
 
 export interface CombatState {
   attackers: string[];
   blockers: Record<string, string[]>;
   damage_dealt: boolean;
+}
+
+export interface ManaPool {
+  W: number;
+  U: number;
+  B: number;
+  R: number;
+  G: number;
+  C: number;
+}
+
+export interface StackItem {
+  item_id: string;
+  item_type: string;
+  card_name: string;
+  controller: number;
+  targets: string[];
+  is_counterable: boolean;
+  mana_cost_str: string | null;
+  details: string;
+}
+
+export interface StackState {
+  items: StackItem[];
+  priority_player: number;
+  is_empty: boolean;
 }
 
 export interface DuelState {
@@ -33,6 +60,8 @@ export interface DuelState {
   players: DuelPlayerState[];
   combat: CombatState | null;
   action_log: ActionRecord[];
+  mana_enabled?: boolean;
+  stack?: StackState;
 }
 
 interface DuelStartResponse {
@@ -376,4 +405,43 @@ export function useWinRateTrend(
     ),
     [deckName, periodDays],
   );
+}
+
+// --- Mana / Stack / Attachment API functions ---
+
+export async function tapForMana(
+  sessionId: string,
+  cardId: string,
+  colorChoice?: string,
+) {
+  return apiPost(`${BASE}/${sessionId}/tap-mana`, {
+    card_id: cardId,
+    color_choice: colorChoice,
+  });
+}
+
+export async function passPriority(sessionId: string) {
+  return apiPost(`${BASE}/${sessionId}/pass-priority`, {});
+}
+
+export async function respondOnStack(
+  sessionId: string,
+  cardId: string,
+  targets?: string[],
+) {
+  return apiPost(`${BASE}/${sessionId}/respond`, {
+    card_id: cardId,
+    targets: targets || [],
+  });
+}
+
+export async function attachPermanent(
+  sessionId: string,
+  sourceId: string,
+  targetId: string,
+) {
+  return apiPost(`${BASE}/${sessionId}/attach`, {
+    source_id: sourceId,
+    target_id: targetId,
+  });
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useDuel } from "../api/duel";
+import { useDuel, passPriority } from "../api/duel";
 import type { AIDecision, CardInstance } from "../api/duel";
 import CardToken from "../components/goldfish/CardToken";
 import AnimatedCard, { AnimatePresence } from "../components/goldfish/AnimatedCard";
@@ -12,6 +12,8 @@ import OpponentBoard from "../components/goldfish/OpponentBoard";
 import CombatZone from "../components/goldfish/CombatZone";
 import DuelControls from "../components/goldfish/DuelControls";
 import DuelAuditPanel from "../components/goldfish/DuelAuditPanel";
+import ManaPoolDisplay from "../components/goldfish/ManaPoolDisplay";
+import StackDisplay from "../components/goldfish/StackDisplay";
 
 interface AuditEntry {
   turn: number;
@@ -300,6 +302,30 @@ export default function DuelPage() {
           {/* Opponent board (top) */}
           <OpponentBoard player={opponent} playerName={playerNames[1]} />
 
+          {/* Opponent mana pool */}
+          {state.mana_enabled && opponent.mana_pool && (
+            <div className="px-1">
+              <ManaPoolDisplay pool={opponent.mana_pool} />
+            </div>
+          )}
+
+          {/* Stack (between boards) */}
+          {state.stack && !state.stack.is_empty && (
+            <StackDisplay
+              items={state.stack.items}
+              priorityPlayer={state.stack.priority_player}
+              currentPlayer={0}
+              onPassPriority={async () => {
+                if (sessionId) {
+                  const result = await passPriority(sessionId);
+                  if (result.data) {
+                    // passPriority returns updated state — refresh via getState
+                  }
+                }
+              }}
+            />
+          )}
+
           {/* Combat zone (middle) */}
           <CombatZone
             combat={state.combat}
@@ -308,11 +334,14 @@ export default function DuelPage() {
           />
 
           {/* Your board */}
-          <div className="flex items-center gap-2 px-1">
+          <div className="flex items-center gap-2 px-1 flex-wrap">
             <span className="text-sm font-bold text-green-400">
               {playerNames[0]}
             </span>
             <span className="text-xs text-gray-400">({t("duel.you")})</span>
+            {state.mana_enabled && player.mana_pool && (
+              <ManaPoolDisplay pool={player.mana_pool} />
+            )}
             <span className="text-xs text-green-300 ml-auto" data-testid="player-life">
               {t("duel.life")}: {player.life}
             </span>

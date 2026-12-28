@@ -14,9 +14,19 @@ from src.decks.game_state import (
     CardInstance,
     GameState,
     Phase,
+    PlayerState,
     Zone,
 )
 from src.decks.keywords import parse_keywords
+from src.decks.mana_system import (
+    ManaPool,
+    auto_pay,
+    auto_tap_lands,
+    land_produces,
+    parse_mana_cost,
+)
+from src.decks.permanent_types import classify_permanent, get_equip_cost
+from src.decks.stack import is_instant_speed as check_instant_speed
 from src.decks.static_abilities import parse_static_abilities
 from src.decks.triggers import parse_triggers
 
@@ -93,6 +103,20 @@ def build_deck(cards: list[dict], commander_name: str | None = None) -> list[Car
             ci.keywords = parse_keywords(card.get("oracle_text"), card.get("type_line"))
             ci.triggers = parse_triggers(card.get("oracle_text"))
             ci.static_abilities = parse_static_abilities(card.get("oracle_text"))
+            # F217: mana + permanent enrichment
+            oracle = card.get("oracle_text")
+            type_ln = card.get("type_line")
+            ci.produces_colors = land_produces(type_ln, oracle) if ci.is_land else []
+            pinfo = classify_permanent(type_ln, oracle)
+            ci.permanent_info = {
+                "types": sorted(t.value for t in pinfo.types),
+                "subtypes": sorted(s.value for s in pinfo.subtypes),
+                "is_aura": pinfo.is_aura,
+                "is_equipment": pinfo.is_equipment,
+                "is_artifact_creature": pinfo.is_artifact_creature,
+            }
+            ci.is_instant_speed = check_instant_speed(type_ln, oracle)
+            ci.equip_cost = get_equip_cost(oracle) if pinfo.is_equipment else None
             instances.append(ci)
     return instances
 
@@ -225,18 +249,44 @@ def play_land(state: GameState, card_id: str, player_idx: int = 0) -> bool:
     return False
 
 
+def _try_pay_mana(
+    player: PlayerState,
+    mana_cost_str: str | None,
+    x_value: int = 0,
+) -> bool:
+    """Attempt to pay a mana cost from the player's mana pool.
+
+    Returns True and deducts mana on success.
+    Returns False on failure (pool unchanged).
+    """
+    cost = parse_mana_cost(mana_cost_str)
+    pool = ManaPool(**{k: v for k, v in player.mana_pool.items()})
+    if auto_pay(pool, cost, x_value):
+        player.mana_pool = pool.to_dict()
+        return True
+    return False
+
+
 def cast_spell(
     state: GameState,
     card_id: str,
     player_idx: int = 0,
     from_zone: str = "hand",
+    validate_mana: bool = False,
+    x_value: int = 0,
 ) -> bool:
-    """Cast a non-land card (move from hand/command_zone to battlefield)."""
+    """Cast a non-land card (move from hand/command_zone to battlefield).
+
+    If validate_mana=True, checks and deducts colored mana before casting.
+    If validate_mana=False (default), behaves as before (backward compat).
+    """
     state.save_checkpoint()
     player = state.players[player_idx]
     zone = getattr(player, from_zone, player.hand)
     for i, card in enumerate(zone):
         if card.instance_id == card_id:
+            if validate_mana and not _try_pay_mana(player, card.mana_cost, x_value):
+                return False
             zone.pop(i)
             player.battlefield.append(card)
             _log(
@@ -251,6 +301,61 @@ def cast_spell(
             )
             return True
     return False
+
+
+def auto_tap_and_cast(
+    state: GameState,
+    card_id: str,
+    player_idx: int = 0,
+    from_zone: str = "hand",
+) -> bool:
+    """Auto-tap lands to pay for a spell, then cast it.
+
+    1. Find the card and its mana cost
+    2. Use auto_tap_lands() to determine which lands to tap
+    3. Tap those lands (adding mana to pool)
+    4. Cast the spell with validate_mana=True
+    Returns False if insufficient lands or cast fails.
+    """
+    player = state.players[player_idx]
+    zone = getattr(player, from_zone, player.hand)
+
+    # Find the card
+    card = None
+    for c in zone:
+        if c.instance_id == card_id:
+            card = c
+            break
+    if card is None:
+        return False
+
+    cost = parse_mana_cost(card.mana_cost)
+    if cost.cmc == 0 and cost.x_count == 0:
+        return cast_spell(state, card_id, player_idx, from_zone)
+
+    # Build land list for auto_tap_lands
+    lands = [
+        {
+            "instance_id": bf.instance_id,
+            "type_line": bf.type_line,
+            "oracle_text": bf.card_data.get("oracle_text"),
+            "tapped": bf.tapped,
+        }
+        for bf in player.battlefield
+        if bf.is_land
+    ]
+
+    tap_ids = auto_tap_lands(lands, cost)
+    if not tap_ids:
+        return False
+
+    # Tap selected lands for mana
+    state.save_checkpoint()
+    for tid in tap_ids:
+        tap_for_mana(state, tid, player_idx)
+
+    # Cast with mana validation
+    return cast_spell(state, card_id, player_idx, from_zone, validate_mana=True)
 
 
 def tap_card(state: GameState, card_id: str, player_idx: int = 0) -> bool:
@@ -294,14 +399,72 @@ def move_card(state: GameState, card_id: str, target_zone: str, player_idx: int 
     return True
 
 
+def tap_for_mana(
+    state: GameState,
+    card_id: str,
+    player_idx: int = 0,
+    color_choice: str | None = None,
+) -> str | None:
+    """Tap a land to add mana to the player's mana pool.
+
+    This is a mana ability -- resolves immediately, never on the stack.
+
+    Args:
+        color_choice: For multi-color lands, which color to produce.
+                      If None and single-color, auto-selects.
+                      If None and multi-color, picks the first.
+
+    Returns:
+        The color added (e.g., "W") or None if the card can't produce mana.
+    """
+    player = state.players[player_idx]
+    for card in player.battlefield:
+        if card.instance_id != card_id:
+            continue
+        if not card.is_land:
+            return None
+        if card.tapped:
+            return None
+        colors = card.produces_colors
+        if not colors:
+            return None
+        # Pick color
+        if color_choice and color_choice in colors:
+            color = color_choice
+        else:
+            color = colors[0]
+        card.tapped = True
+        player.mana_pool[color] = player.mana_pool.get(color, 0) + 1
+        _log(
+            state,
+            "tap_for_mana",
+            player=player_idx,
+            card_name=card.name,
+            card_id=card_id,
+            details=f"Added {{{color}}} to mana pool",
+        )
+        return color
+    return None
+
+
+def empty_mana_pool(state: GameState, player_idx: int = 0):
+    """Empty the mana pool. Called at phase transitions."""
+    player = state.players[player_idx]
+    for color in player.mana_pool:
+        player.mana_pool[color] = 0
+
+
 def next_turn(state: GameState, player_idx: int = 0):
-    """Advance to next turn: untap all, draw a card."""
+    """Advance to next turn: untap all, empty mana pool, draw a card."""
     state.save_checkpoint()
     player = state.players[player_idx]
 
     # Untap all
     for card in player.battlefield:
         card.tapped = False
+
+    # Empty mana pool at start of turn
+    empty_mana_pool(state, player_idx)
 
     state.turn += 1
     state.phase = Phase.MAIN1
