@@ -20,6 +20,49 @@ class TriggerEvent(str, Enum):
     UPKEEP = "upkeep"
 
 
+MAX_TRIGGER_DEPTH: int = 100
+
+# ---------------------------------------------------------------------------
+# Event name aliases — maps caller strings to canonical enum values
+# ---------------------------------------------------------------------------
+
+_EVENT_ALIASES: dict[str, str] = {
+    # ETB
+    "enters_the_battlefield": "etb",
+    "enter_the_battlefield": "etb",
+    "enter": "etb",
+    "etb": "etb",
+    # Dies
+    "dies": "dies",
+    "death": "dies",
+    "destroyed": "dies",
+    # Attacks
+    "attacks": "attacks",
+    "attack": "attacks",
+    "attacking": "attacks",
+    # Deals damage
+    "deals_damage": "deals_damage",
+    "damage": "deals_damage",
+    # Upkeep
+    "upkeep": "upkeep",
+    "begin_upkeep": "upkeep",
+}
+
+
+def normalize_event(event_name: str) -> TriggerEvent | None:
+    """Convert an event name string to TriggerEvent, with alias support.
+
+    Returns ``None`` for unrecognised strings instead of raising.
+    """
+    canonical = _EVENT_ALIASES.get(event_name.lower())
+    if canonical is None:
+        return None
+    try:
+        return TriggerEvent(canonical)
+    except ValueError:
+        return None
+
+
 class TriggerEffect(str, Enum):
     DRAW = "draw"
     DEAL_DAMAGE = "deal_damage"
@@ -28,6 +71,8 @@ class TriggerEffect(str, Enum):
     DESTROY = "destroy"
     PUMP = "pump"
     MILL = "mill"
+    WIN_GAME = "win_game"
+    LOSE_GAME = "lose_game"
 
 
 @dataclass
@@ -114,6 +159,9 @@ _LOSE_LIFE_RE = re.compile(r"(?:each opponent\s+)?loses?\s+(\d+)\s+life")
 _DESTROY_RE = re.compile(r"destroy\s+target\s+creature")
 _PUMP_RE = re.compile(r"gets?\s+\+(\d+)/\+(\d+)\s+until\s+end\s+of\s+turn")
 _MILL_RE = re.compile(r"mill\s+(\d+)")
+_WIN_GAME_RE = re.compile(r"you\s+win\s+the\s+game")
+_LOSE_GAME_RE = re.compile(r"(?:that|target)\s+player\s+loses\s+the\s+game")
+_LIFE_THRESHOLD_RE = re.compile(r"if\s+you\s+have\s+(\d+)\s+or\s+more\s+life")
 
 
 def _parse_effect(clause: str) -> TriggerDef | None:
@@ -186,6 +234,25 @@ def _parse_effect(clause: str) -> TriggerDef | None:
             event=TriggerEvent.ETB,
             effect=TriggerEffect.MILL,
             value=int(m.group(1)),
+            self_only=False,
+        )
+
+    # Win/Lose the game effects
+    if _WIN_GAME_RE.search(clause_lower):
+        # Check for life threshold condition (e.g. "if you have 40 or more life")
+        life_match = _LIFE_THRESHOLD_RE.search(clause_lower)
+        threshold = int(life_match.group(1)) if life_match else 0
+        return TriggerDef(
+            event=TriggerEvent.ETB,
+            effect=TriggerEffect.WIN_GAME,
+            value=threshold,
+        )
+
+    if _LOSE_GAME_RE.search(clause_lower):
+        return TriggerDef(
+            event=TriggerEvent.ETB,
+            effect=TriggerEffect.LOSE_GAME,
+            value=0,
             self_only=False,
         )
 

@@ -143,6 +143,24 @@ def _creature_toughness(card: CardInstance) -> int:
         return 0
 
 
+def _effective_power(card: CardInstance) -> int:
+    """Get creature power including +1/+1 and -1/-1 counters."""
+    base = _creature_power(card)
+    counters = getattr(card, "counters", None) or {}
+    base += counters.get("+1/+1", 0)
+    base -= counters.get("-1/-1", 0)
+    return max(0, base)
+
+
+def _effective_toughness(card: CardInstance) -> int:
+    """Get creature toughness including +1/+1 and -1/-1 counters."""
+    base = _creature_toughness(card)
+    counters = getattr(card, "counters", None) or {}
+    base += counters.get("+1/+1", 0)
+    base -= counters.get("-1/-1", 0)
+    return max(0, base)
+
+
 def _available_mana(player: PlayerState) -> int:
     """Count available mana from untapped lands + rocks."""
     lands = sum(1 for c in player.battlefield if c.is_land and not c.tapped)
@@ -299,8 +317,8 @@ class AIPlayer:
         cast_decisions = self._choose_spells(player, mana)
         plan.decisions.extend(cast_decisions)
 
-        # 3. Combat (attack with all creatures for goldfish)
-        attack_decisions = self._plan_attacks(player)
+        # 3. Combat (attack with all eligible creatures for goldfish)
+        attack_decisions = self._plan_attacks(player, state.turn)
         plan.decisions.extend(attack_decisions)
 
         return plan
@@ -420,13 +438,42 @@ class AIPlayer:
 
         return decisions
 
-    def _plan_attacks(self, player: PlayerState) -> list[AIDecision]:
-        """Plan combat attacks (goldfish: attack with everything)."""
+    # -------------------------------------------------------------------
+    # Attack eligibility
+    # -------------------------------------------------------------------
+
+    @staticmethod
+    def _can_attack(card: CardInstance, current_turn: int = 0) -> bool:
+        """Check if a creature can legally attack.
+
+        A creature cannot attack if:
+        - It is tapped
+        - It has the defender keyword
+        - It has summoning sickness (entered this turn, no haste)
+        """
+        if card.tapped:
+            return False
+        if "defender" in (card.keywords or set()):
+            return False
+        # Summoning sickness: entered_turn == current_turn and no haste
+        if current_turn > 0 and getattr(card, "entered_turn", 0) >= current_turn:
+            if "haste" not in (card.keywords or set()):
+                return False
+        return True
+
+    def _plan_attacks(
+        self,
+        player: PlayerState,
+        current_turn: int = 0,
+    ) -> list[AIDecision]:
+        """Plan combat attacks (goldfish: attack with everything eligible)."""
         decisions = []
-        creatures = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+        creatures = [c for c in player.battlefield if _is_creature(c)]
 
         for creature in creatures:
-            power = _creature_power(creature)
+            if not self._can_attack(creature, current_turn):
+                continue
+            power = _effective_power(creature)
             if power > 0:
                 decisions.append(
                     AIDecision(
@@ -434,7 +481,8 @@ class AIPlayer:
                         card_id=creature.instance_id,
                         card_name=creature.name,
                         reasoning=(
-                            f"Attack with {creature.name} ({power}/{_creature_toughness(creature)})"
+                            f"Attack with {creature.name} "
+                            f"({power}/{_effective_toughness(creature)})"
                         ),
                         priority=power,
                     )
@@ -464,6 +512,49 @@ class AIPlayer:
             ]
             return bool(auto_tap_lands(lands, cost))
         return card.cmc <= _available_mana(player)
+
+    # -------------------------------------------------------------------
+    # Equipment planning (intermediate+ only)
+    # -------------------------------------------------------------------
+
+    def _plan_equipment(self, player: PlayerState) -> list[AIDecision]:
+        """Plan equipment attachments. Equip to best unequipped creature.
+
+        Only called for intermediate and expert difficulty levels.
+        """
+        decisions: list[AIDecision] = []
+
+        # Find unattached equipment on the battlefield
+        equipment = [
+            c
+            for c in player.battlefield
+            if c.permanent_info.get("is_equipment", False) and not c.attached_to
+        ]
+        if not equipment:
+            return decisions
+
+        # Find creatures that can be equipped (untapped, on battlefield)
+        creatures = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+        if not creatures:
+            return decisions
+
+        # Sort creatures by effective power descending — equip the strongest
+        creatures.sort(key=lambda c: _effective_power(c), reverse=True)
+        best = creatures[0]
+
+        for equip in equipment:
+            decisions.append(
+                AIDecision(
+                    action="equip",
+                    card_id=equip.instance_id,
+                    card_name=equip.name,
+                    target_zone=best.instance_id,  # reuse field for target
+                    reasoning=f"Equip {equip.name} to {best.name}",
+                    priority=20,
+                )
+            )
+
+        return decisions
 
     def _plan_instant_responses(
         self,
@@ -761,8 +852,11 @@ class AIPlayer:
     # -------------------------------------------------------------------
 
     def _evaluate_threat(self, card: CardInstance) -> int:
-        """Score a creature by threat level for intermediate AI."""
-        score = _creature_power(card) * 2 + _creature_toughness(card)
+        """Score a creature by threat level for intermediate AI.
+
+        Uses effective power/toughness (counter-aware).
+        """
+        score = _effective_power(card) * 2 + _effective_toughness(card)
         if card.is_commander:
             score += 20
         keyword_bonuses = {
@@ -898,15 +992,19 @@ class AIPlayer:
         self,
         player: PlayerState,
         opponent: PlayerState,
+        current_turn: int = 0,
     ) -> list[AIDecision]:
         """Plan attacks with intermediate heuristics.
 
         - Don't attack into unfavorable trades
         - Attack with evasion/trample/indestructible more aggressively
         - Alpha strike when total power >= opponent life
+        - Respects summoning sickness, defender, and counters
         """
         decisions: list[AIDecision] = []
-        creatures = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+        creatures = [
+            c for c in player.battlefield if _is_creature(c) and self._can_attack(c, current_turn)
+        ]
 
         if not creatures:
             return decisions
@@ -1123,6 +1221,10 @@ class AIPlayer:
 
                 score = 0
 
+                # Defenders are meant to block — prioritize them
+                if "defender" in (blocker.keywords or set()):
+                    score += 12
+
                 # Indestructible creatures always block — they survive everything
                 if "indestructible" in blocker.keywords:
                     score += 20
@@ -1331,6 +1433,7 @@ class AIPlayer:
         self,
         player: PlayerState,
         opponent: PlayerState,
+        current_turn: int = 0,
     ) -> list[AIDecision]:
         """Plan attacks with expert heuristics.
 
@@ -1338,12 +1441,15 @@ class AIPlayer:
         - Static buff-aware P/T for trade evaluation
         - Lords (cards with static_abilities) held back unless lethal
         - Attack trigger creatures get +20 priority
+        - Respects summoning sickness, defender, and counters
         """
         from src.decks.static_abilities import calculate_static_buffs
         from src.decks.triggers import TriggerEvent
 
         decisions: list[AIDecision] = []
-        creatures = [c for c in player.battlefield if _is_creature(c) and not c.tapped]
+        creatures = [
+            c for c in player.battlefield if _is_creature(c) and self._can_attack(c, current_turn)
+        ]
 
         if not creatures:
             return decisions
@@ -1636,6 +1742,10 @@ class AIPlayer:
 
                 score = 0
 
+                # Defenders are meant to block — prioritize them
+                if "defender" in (blocker.keywords or set()):
+                    score += 12
+
                 # Indestructible always blocks
                 if "indestructible" in blocker.keywords:
                     score += 20
@@ -1703,8 +1813,12 @@ class AIPlayer:
         cast_decisions = self._choose_spells_expert(player, mana, opponent)
         plan.decisions.extend(cast_decisions)
 
+        # 2.5. Equipment (intermediate+)
+        equip_decisions = self._plan_equipment(player)
+        plan.decisions.extend(equip_decisions)
+
         # 3. Combat (expert: buff-aware trades)
-        attack_decisions = self._plan_attacks_expert(player, opponent)
+        attack_decisions = self._plan_attacks_expert(player, opponent, state.turn)
         plan.decisions.extend(attack_decisions)
 
         # Expert: consider holding mana for instant responses (F217)
@@ -1753,8 +1867,12 @@ class AIPlayer:
         cast_decisions = self._choose_spells_intermediate(player, mana, opponent)
         plan.decisions.extend(cast_decisions)
 
+        # 2.5. Equipment (intermediate+)
+        equip_decisions = self._plan_equipment(player)
+        plan.decisions.extend(equip_decisions)
+
         # 3. Combat (intermediate: evaluate trades)
-        attack_decisions = self._plan_attacks_intermediate(player, opponent)
+        attack_decisions = self._plan_attacks_intermediate(player, opponent, state.turn)
         plan.decisions.extend(attack_decisions)
 
         return plan

@@ -235,6 +235,7 @@ def play_land(state: GameState, card_id: str, player_idx: int = 0) -> bool:
             if not card.is_land:
                 return False
             player.hand.pop(i)
+            card.entered_turn = state.turn
             player.battlefield.append(card)
             _log(
                 state,
@@ -288,6 +289,7 @@ def cast_spell(
             if validate_mana and not _try_pay_mana(player, card.mana_cost, x_value):
                 return False
             zone.pop(i)
+            card.entered_turn = state.turn
             player.battlefield.append(card)
             _log(
                 state,
@@ -382,6 +384,8 @@ def move_card(state: GameState, card_id: str, target_zone: str, player_idx: int 
     card = player.get_zone(source_zone).pop(idx)
     card.tapped = False  # reset tap when changing zones
     card.counters = {}  # reset counters
+    if target_zone == "battlefield":
+        card.entered_turn = state.turn
     target = player.get_zone(Zone(target_zone))
     if target_zone == "library":
         target.insert(0, card)  # top of library
