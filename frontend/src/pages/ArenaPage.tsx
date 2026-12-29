@@ -1,9 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { useArena } from "../api/arena";
 import type { AIvsAIResult, TournamentResult } from "../api/arena";
-import type { StreamEvent } from "../api/duel";
+import type { StreamEvent, StreamAttackerInfo, StreamBlockAssignment } from "../api/duel";
 import DeckSelector from "../components/goldfish/DeckSelector";
 import PlayByPlayLog from "../components/goldfish/PlayByPlayLog";
 import TournamentResults from "../components/goldfish/TournamentResults";
@@ -36,6 +36,15 @@ export default function ArenaPage() {
   // Streaming duel state (F221)
   const [streamLog, setStreamLog] = useState<StreamEvent[]>([]);
   const [streaming, setStreaming] = useState(false);
+  const [streamDifficulty, setStreamDifficulty] = useState<string>("intermediate");
+  const streamLogRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll stream log to bottom
+  useEffect(() => {
+    if (streamLogRef.current) {
+      streamLogRef.current.scrollTop = streamLogRef.current.scrollHeight;
+    }
+  }, [streamLog]);
 
   // ---------------------------------------------------------------------------
   // Quick Duel handlers
@@ -73,7 +82,7 @@ export default function ArenaPage() {
         deck_id_a: deckIds[0],
         deck_id_b: deckIds[1],
         max_turns: 30,
-        difficulty: "basic",
+        difficulty: streamDifficulty,
       }),
     });
 
@@ -159,6 +168,17 @@ export default function ArenaPage() {
         >
           {streaming ? t("arena.streaming", "Streaming...") : t("arena.streamDuel", "Stream Duel")}
         </button>
+        <select
+          value={streamDifficulty}
+          onChange={(e) => setStreamDifficulty(e.target.value)}
+          disabled={streaming}
+          className="px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-sm text-white"
+          data-testid="stream-difficulty"
+        >
+          <option value="basic">Basic AI</option>
+          <option value="intermediate">Intermediate AI</option>
+          <option value="expert">Expert AI</option>
+        </select>
         {duelResult && (
           <button
             onClick={() => {
@@ -294,55 +314,149 @@ export default function ArenaPage() {
         </div>
       )}
 
-      {/* Stream log (F221) */}
+      {/* Stream log (F221 enhanced) */}
       {streamLog.length > 0 && (
         <div
-          className="mt-4 bg-gray-900 border border-gray-700 rounded-lg p-4 max-h-96 overflow-y-auto"
+          ref={streamLogRef}
+          className="mt-4 bg-gray-950 border border-gray-700 rounded-lg p-4 max-h-[70vh] overflow-y-auto font-mono"
           data-testid="stream-log"
         >
-          <h3 className="text-sm font-bold text-amber-400 mb-2">
+          <h3 className="text-sm font-bold text-amber-400 mb-3 sticky top-0 bg-gray-950 pb-2 border-b border-gray-800">
             {t("arena.playByPlayStream", "Play-by-Play")}
+            {streaming && (
+              <span className="ml-2 text-xs text-gray-500 animate-pulse">LIVE</span>
+            )}
           </h3>
-          {streamLog.map((evt, i) => (
-            <div key={i} className="text-xs text-gray-300 mb-1">
-              {evt.type === "start" && (
-                <span className="text-white font-bold">
-                  {evt.deck_names?.join(" vs ")} — Game Start!
-                </span>
-              )}
-              {evt.type === "action" && (
-                <span>
-                  <span className="text-amber-400">T{evt.turn}</span>{" "}
-                  <span className="text-cyan-400">{evt.player}</span>{" "}
-                  {evt.action === "play_land" ? "[Land]" : "[Cast]"}{" "}
-                  <span className="text-white">{evt.card}</span>
-                </span>
-              )}
-              {evt.type === "combat" && (
-                <span className="text-red-400">
-                  [Combat] T{evt.turn} {evt.player} attacks with{" "}
-                  {evt.attackers?.join(", ")}
-                </span>
-              )}
-              {evt.type === "life_update" && (
-                <span className="text-green-400">
-                  [Life]{" "}
-                  {evt.life &&
-                    Object.entries(evt.life)
-                      .map(([n, l]) => `${n}: ${l}`)
-                      .join(" | ")}
-                </span>
-              )}
-              {evt.type === "end" && (
-                <span className="text-yellow-400 font-bold">
-                  [Winner] {evt.winner} wins in {evt.turns} turns! Final life:{" "}
-                  {evt.final_life?.join(" / ")}
-                </span>
-              )}
-            </div>
-          ))}
+          <div className="space-y-1">
+            {streamLog.map((evt, i) => (
+              <motion.div
+                key={i}
+                initial={prefersReducedMotion ? false : { opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.2 }}
+                className="text-xs leading-relaxed"
+              >
+                {evt.type === "start" && (
+                  <div className="text-center py-2 mb-2 border-b border-gray-800">
+                    <div className="text-white font-bold text-sm">
+                      {evt.deck_names?.join("  vs  ")}
+                    </div>
+                    <div className="text-gray-500 text-[10px] mt-1">
+                      {evt.difficulty?.toUpperCase()} AI — Max {evt.max_turns} turns
+                    </div>
+                  </div>
+                )}
+
+                {evt.type === "hand" && (
+                  <div className="text-gray-500 pl-2 border-l-2 border-gray-800">
+                    <span className="text-cyan-400">{evt.player}</span>
+                    {" opening hand ({evt.count}): "}
+                    <span className="text-gray-400">{evt.cards?.join(", ")}</span>
+                  </div>
+                )}
+
+                {evt.type === "turn_start" && (
+                  <div className="mt-3 mb-1 flex items-center gap-2">
+                    <span className="bg-amber-900/50 text-amber-400 px-2 py-0.5 rounded text-[10px] font-bold">
+                      TURN {evt.turn}
+                    </span>
+                    <span className="text-cyan-400 font-semibold">{evt.player}</span>
+                    <span className="text-gray-600 text-[10px]">
+                      Hand:{evt.hand_size} Board:{evt.board_size} Lib:{evt.library_size}
+                    </span>
+                  </div>
+                )}
+
+                {evt.type === "action" && (
+                  <div className="pl-6 text-gray-300">
+                    {evt.action === "play_land" ? (
+                      <>
+                        <span className="text-green-600">{"\u25B6"}</span>{" "}
+                        <span className="text-green-400">[Land]</span>{" "}
+                        <span className="text-white">{evt.card}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-blue-500">{"\u2728"}</span>{" "}
+                        <span className="text-blue-400">[Cast]</span>{" "}
+                        <span className="text-white font-medium">{evt.card}</span>
+                        {evt.reasoning && (
+                          <span className="text-gray-600 ml-1">— {evt.reasoning}</span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {evt.type === "combat" && (
+                  <div className="pl-6 text-red-400">
+                    <span>{"\u2694\uFE0F"}</span>{" "}
+                    <span className="font-semibold">[Attack]</span>{" "}
+                    {(evt.attackers as unknown as StreamAttackerInfo[])?.map((a, j) => (
+                      <span key={j} className="inline-flex items-center gap-1 mr-2">
+                        <span className="text-white">{a.name}</span>
+                        <span className="text-red-300 text-[10px]">
+                          {a.power}/{a.toughness}
+                        </span>
+                        {a.keywords && a.keywords.length > 0 && (
+                          <span className="text-yellow-600 text-[10px]">
+                            [{a.keywords.join(", ")}]
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {evt.type === "blocks" && (
+                  <div className="pl-6 text-blue-300">
+                    <span>{"\uD83D\uDEE1\uFE0F"}</span>{" "}
+                    <span className="font-semibold">[Block]</span>{" "}
+                    <span className="text-cyan-400">{evt.player}</span>{" "}
+                    {(evt.assignments as unknown as StreamBlockAssignment[])?.map((b, j) => (
+                      <div key={j} className="pl-8 text-gray-400">
+                        {b.blockers.join(", ")} {"\u2192"} {b.attacker}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {evt.type === "life_update" && evt.life && (
+                  <div className="pl-6 py-1">
+                    <span className="text-pink-500">{"\u2764\uFE0F"}</span>{" "}
+                    {Object.entries(evt.life).map(([name, life], j) => {
+                      const dmg = evt.damage?.[name] || 0;
+                      return (
+                        <span key={j} className="mr-4">
+                          <span className="text-gray-400">{name}:</span>{" "}
+                          <span className={`font-bold ${(life as number) <= 0 ? "text-red-500" : (life as number) <= 10 ? "text-orange-400" : "text-green-400"}`}>
+                            {life as number}
+                          </span>
+                          {dmg > 0 && (
+                            <span className="text-red-500 text-[10px] ml-1">(-{dmg})</span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {evt.type === "end" && (
+                  <div className="mt-3 text-center py-3 border-t border-gray-800">
+                    <div className="text-yellow-400 font-bold text-lg">
+                      {"\uD83C\uDFC6"} {evt.winner} wins!
+                    </div>
+                    <div className="text-gray-400 text-xs mt-1">
+                      {evt.turns} turns — Final life: {evt.final_life?.join(" / ")}
+                      {evt.kill_method && ` — ${evt.kill_method}`}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            ))}
+          </div>
           {streaming && (
-            <div className="text-gray-500 text-xs animate-pulse mt-2">
+            <div className="text-gray-500 text-xs animate-pulse mt-3 text-center">
               {t("arena.gameInProgress", "Game in progress...")}
             </div>
           )}
