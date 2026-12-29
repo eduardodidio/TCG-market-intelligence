@@ -1,0 +1,1826 @@
+{
+  "plains": {
+    "name_en": "Plains",
+    "mana_cost": null,
+    "type_line": "Basic Land — Plains",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {W}."
+  },
+  "snow-covered mountain": {
+    "name_en": "Snow-Covered Mountain",
+    "mana_cost": null,
+    "type_line": "Basic Snow Land — Mountain",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {R}."
+  },
+  "archaeomancer's map": {
+    "name_en": "Archaeomancer's Map",
+    "mana_cost": "{2}{W}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "When this artifact enters, search your library for up to two basic Plains cards, reveal them, put them into your hand, then shuffle.\nWhenever a land an opponent controls enters, if that player controls more lands than you, you may put a land card from your hand onto the battlefield.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/6/3679b9c8-ebae-474a-b862-6397edbcc4ea.jpg?1783903814"
+  },
+  "temple of the dragon queen": {
+    "name_en": "Temple of the Dragon Queen",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this land enters, you may reveal a Dragon card from your hand. This land enters tapped unless you revealed a Dragon card this way or you control a Dragon.\nAs this land enters, choose a color.\n{T}: Add one mana of the chosen color.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/1/91658f56-12c9-4173-94ad-dfd186b1dbae.jpg?1783907134"
+  },
+  "lyra, archangel of dawn": {
+    "name_en": "Lyra, Archangel of Dawn",
+    "mana_cost": "{2}{W}",
+    "type_line": "Legendary Creature — Angel Knight",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Flying\nWhenever you gain life, put a +1/+1 counter on each Angel you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/6/86a3866e-68a8-402c-baf0-1908e98e3995.jpg?1789127693"
+  },
+  "ancient copper dragon": {
+    "name_en": "Ancient Copper Dragon",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Creature — Elder Dragon",
+    "power": 6,
+    "toughness": 5,
+    "oracle_text": "Flying\nWhenever this creature deals combat damage to a player, roll a d20. You create a number of Treasure tokens equal to the result.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/8/3836dddd-a7e4-499f-ad49-ce298aa65720.jpg?1783922745"
+  },
+  "impact tremors": {
+    "name_en": "Impact Tremors",
+    "mana_cost": "{1}{R}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Whenever a creature you control enters, this enchantment deals 1 damage to each opponent.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/0/d0b7cecf-b51b-4d30-b7e9-cd7976271e07.jpg?1783908891"
+  },
+  "heliod, sun-crowned": {
+    "name_en": "Heliod, Sun-Crowned",
+    "mana_cost": "{2}{W}",
+    "type_line": "Legendary Enchantment Creature — God",
+    "power": 5,
+    "toughness": 5,
+    "oracle_text": "Indestructible\nAs long as your devotion to white is less than five, Heliod isn't a creature.\nWhenever you gain life, put a +1/+1 counter on target creature or enchantment you control.\n{1}{W}: Another target creature gains lifelink until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/2/3245ff74-1f9c-4518-a23f-1579f338f232.jpg?1783915722"
+  },
+  "boromir, warden of the tower": {
+    "name_en": "Boromir, Warden of the Tower",
+    "mana_cost": "{2}{W}",
+    "type_line": "Legendary Creature — Human Soldier",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Vigilance\nWhenever an opponent casts a spell, if no mana was spent to cast it, counter that spell.\nSacrifice Boromir: Creatures you control gain indestructible until end of turn. The Ring tempts you.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/6/f6bc3720-2892-4dda-8f30-079a1ac8e1e2.jpg?1783916338"
+  },
+  "the fire crystal": {
+    "name_en": "The Fire Crystal",
+    "mana_cost": "{2}{R}{R}",
+    "type_line": "Legendary Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Red spells you cast cost {1} less to cast.\nCreatures you control have haste.\n{4}{R}{R}, {T}: Create a token that's a copy of target creature you control. Sacrifice it at the beginning of the next end step.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/a/ea430b17-2014-4b8e-b53f-43bcfc06f7cd.jpg?1783906605"
+  },
+  "lyra dawnbringer": {
+    "name_en": "Lyra Dawnbringer",
+    "mana_cost": "{3}{W}{W}",
+    "type_line": "Legendary Creature — Angel",
+    "power": 5,
+    "toughness": 5,
+    "oracle_text": "Flying\nFirst strike (This creature deals combat damage before creatures without first strike.)\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nOther Angels you control get +1/+1 and have lifelink.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/9/f9fa30b6-3a33-46fd-8b32-ac1cfa41500d.jpg?1787563101"
+  },
+  "faceless haven": {
+    "name_en": "Faceless Haven",
+    "mana_cost": "",
+    "type_line": "Snow Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{S}{S}{S}: This land becomes a 4/3 creature with vigilance and all creature types until end of turn. It's still a land. ({S} can be paid with one mana from a snow source.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/3/e3cd82e5-6072-4334-a493-01ca4ad6b4eb.jpg?1783928179"
+  },
+  "hellkite courser": {
+    "name_en": "Hellkite Courser",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 6,
+    "toughness": 5,
+    "oracle_text": "Flying\nWhen this creature enters, you may put a commander you own from the command zone onto the battlefield. It gains haste. Return it to the command zone at the beginning of the next end step.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/3/d33eca2e-fef0-42fd-9970-46d5bdb4bd4b.jpg?1783907069"
+  },
+  "expedition map": {
+    "name_en": "Expedition Map",
+    "mana_cost": "{1}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/8/08e66835-c228-48fa-bcaa-eb96edbd4f5a.jpg?1783908888"
+  },
+  "clever concealment": {
+    "name_en": "Clever Concealment",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nAny number of target nonland permanents you control phase out. (Treat them and anything attached to them as though they don't exist until your next turn.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/1/41d45a8a-ea1d-4fbc-86d2-5d6340f3b639.jpg?1783903251"
+  },
+  "elesh norn, mother of machines": {
+    "name_en": "Elesh Norn, Mother of Machines",
+    "mana_cost": "{4}{W}",
+    "type_line": "Legendary Creature — Phyrexian Praetor",
+    "power": 4,
+    "toughness": 7,
+    "oracle_text": "Vigilance\nIf a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\nPermanents entering don't cause abilities of permanents your opponents control to trigger.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/4/44dcab01-1d13-4dfc-ae2f-fbaa3dd35087.jpg?1783918082"
+  },
+  "righteous valkyrie": {
+    "name_en": "Righteous Valkyrie",
+    "mana_cost": "{2}{W}",
+    "type_line": "Creature — Angel Cleric",
+    "power": 2,
+    "toughness": 4,
+    "oracle_text": "Flying\nWhenever another Angel or Cleric you control enters, you gain life equal to that creature's toughness.\nAs long as you have at least 7 life more than your starting life total, creatures you control get +2/+2.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/e/7e01a5ab-13ae-41a4-a196-d8bb2317d674.jpg?1783908791"
+  },
+  "sanctuary warden": {
+    "name_en": "Sanctuary Warden",
+    "mana_cost": "{4}{W}{W}",
+    "type_line": "Creature — Angel Soldier",
+    "power": 5,
+    "toughness": 5,
+    "oracle_text": "Flying\nThis creature enters with two shield counters on it.\nWhenever this creature enters or attacks, you may remove a counter from a creature or planeswalker you control. If you do, draw a card and create a 1/1 green and white Citizen creature token.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/d/4dfdab77-d7c3-4e6a-bb4b-55153bd2fd4d.jpg?1783923151"
+  },
+  "avacyn, angel of hope": {
+    "name_en": "Avacyn, Angel of Hope",
+    "mana_cost": "{5}{W}{W}{W}",
+    "type_line": "Legendary Creature — Angel",
+    "power": 8,
+    "toughness": 8,
+    "oracle_text": "Flying, vigilance, indestructible\nOther permanents you control have indestructible.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/1/317f1133-7cf8-4b7a-919e-88c45f8c2c3a.jpg?1783915727"
+  },
+  "land tax": {
+    "name_en": "Land Tax",
+    "mana_cost": "{W}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "At the beginning of your upkeep, if an opponent controls more lands than you, you may search your library for up to three basic land cards, reveal them, put them into your hand, then shuffle.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/7/c70d3706-9d28-49ac-8718-4a516413e727.jpg?1783903809"
+  },
+  "tibalt's trickery": {
+    "name_en": "Tibalt's Trickery",
+    "mana_cost": "{1}{R}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Counter target spell. Choose 1, 2, or 3 at random. Its controller mills that many cards, then exiles cards from the top of their library until they exile a nonland card with a different name than that spell. They may cast that card without paying its mana cost. Then they put the exiled cards on the bottom of their library in a random order.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/d/dd921e27-3e08-438c-bec2-723226d35175.jpg?1783928223"
+  },
+  "shinka, the bloodsoaked keep": {
+    "name_en": "Shinka, the Bloodsoaked Keep",
+    "mana_cost": "",
+    "type_line": "Legendary Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {R}.\n{R}, {T}: Target legendary creature gains first strike until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/2/d2d5f30e-cc3a-46c1-82a9-2cd73705b2f5.jpg?1783944272"
+  },
+  "emeria shepherd": {
+    "name_en": "Emeria Shepherd",
+    "mana_cost": "{5}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Flying\nLandfall — Whenever a land you control enters, you may return target nonland permanent card from your graveyard to your hand. If that land is a Plains, you may return that nonland permanent card to the battlefield instead.",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/9/a99dd58d-9fed-4d85-9bb5-f9c91834cab8.jpg?1783929490"
+  },
+  "starnheim aspirant": {
+    "name_en": "Starnheim Aspirant",
+    "mana_cost": "{2}{W}",
+    "type_line": "Creature — Human Cleric",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "Angel spells you cast cost {2} less to cast.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/a/ea007a18-b31a-4881-92c4-86120dc5729b.jpg?1783928123"
+  },
+  "purphoros, god of the forge": {
+    "name_en": "Purphoros, God of the Forge",
+    "mana_cost": "{3}{R}",
+    "type_line": "Legendary Enchantment Creature — God",
+    "power": 6,
+    "toughness": 5,
+    "oracle_text": "Indestructible\nAs long as your devotion to red is less than five, Purphoros isn't a creature.\nWhenever another creature you control enters, Purphoros deals 2 damage to each opponent.\n{2}{R}: Creatures you control get +1/+0 until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/7/4736a2c4-c89c-48db-a104-6303e7e2eee8.jpg?1783915646"
+  },
+  "the one ring": {
+    "name_en": "The One Ring",
+    "mana_cost": "{4}",
+    "type_line": "Legendary Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Indestructible\nWhen The One Ring enters, if you cast it, you gain protection from everything until your next turn.\nAt the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.\n{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/5/d5806e68-1054-458e-866d-1f2470f682b2.jpg?1790212038"
+  },
+  "scourge of valkas": {
+    "name_en": "Scourge of Valkas",
+    "mana_cost": "{2}{R}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Flying\nWhenever this creature or another Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.\n{R}: This creature gets +1/+0 until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/6/e6bd7225-b39f-4b3b-8c36-dbc2c09f6e50.jpg?1783926202"
+  },
+  "molten echoes": {
+    "name_en": "Molten Echoes",
+    "mana_cost": "{2}{R}{R}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this enchantment enters, choose a creature type.\nWhenever a nontoken creature you control of the chosen type enters, create a token that's a copy of that creature. That token gains haste. Exile it at the beginning of the next end step.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/6/461d9f1c-53a4-48a6-bafb-0e70099f276c.jpg?1783924947"
+  },
+  "chaos warp": {
+    "name_en": "Chaos Warp",
+    "mana_cost": "{2}{R}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "The owner of target permanent shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto the battlefield.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/b/fb8d8106-b9bd-405c-886e-72fc301c65e1.jpg?1787743253"
+  },
+  "heliod's intervention": {
+    "name_en": "Heliod's Intervention",
+    "mana_cost": "{X}{W}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Choose one —\n• Destroy X target artifacts and/or enchantments.\n• Target player gains twice X life.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/5/9519bb3a-bed3-48e8-93ae-9e9b2e7d646a.jpg?1783911947"
+  },
+  "the wandering emperor": {
+    "name_en": "The Wandering Emperor",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Legendary Planeswalker",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Flash\nAs long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant.\n+1: Put a +1/+1 counter on up to one target creature. It gains first strike until end of turn.\n−1: Create a 2/2 white Samurai creature token with vigilance.\n−2: Exile target tapped creature. You gain 2 life.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/a/fab2d8a9-ab4c-4225-a570-22636293c17d.jpg?1783923909"
+  },
+  "balefire dragon": {
+    "name_en": "Balefire Dragon",
+    "mana_cost": "{5}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 6,
+    "toughness": 6,
+    "oracle_text": "Flying\nWhenever this creature deals combat damage to a player, it deals that much damage to each creature that player controls.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/4/e4510ee2-8a2e-4fe5-94af-df420a6a35a0.jpg?1783907975"
+  },
+  "fellwar stone": {
+    "name_en": "Fellwar Stone",
+    "mana_cost": "{2}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add one mana of any color that a land an opponent controls could produce.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/c/bc99f300-29c0-44e7-9560-7bbd1dda7556.jpg?1789599840"
+  },
+  "angel of serenity": {
+    "name_en": "Angel of Serenity",
+    "mana_cost": "{4}{W}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 5,
+    "toughness": 6,
+    "oracle_text": "Flying\nWhen this creature enters, you may exile up to three other target creatures from the battlefield and/or creature cards from graveyards.\nWhen this creature leaves the battlefield, return the exiled cards to their owners' hands.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/0/60301fbc-1bd4-4c37-ad19-660d625a090a.jpg?1783927581"
+  },
+  "nykthos, shrine to nyx": {
+    "name_en": "Nykthos, Shrine to Nyx",
+    "mana_cost": "",
+    "type_line": "Legendary Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/3/834b27a0-dfd7-4f96-8cde-cacac4b24acc.jpg?1783939713"
+  },
+  "ranger-captain of eos": {
+    "name_en": "Ranger-Captain of Eos",
+    "mana_cost": "{1}{W}{W}",
+    "type_line": "Creature — Human Soldier Ranger",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nSacrifice this creature: Your opponents can't cast noncreature spells this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/f/af3928b4-813a-4120-8799-de34235d60ac.jpg?1783933158"
+  },
+  "castle embereth": {
+    "name_en": "Castle Embereth",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "This land enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/3/337f2d97-b317-4c10-b151-7acccf38fca8.jpg?1783906997"
+  },
+  "orb of dragonkind": {
+    "name_en": "Orb of Dragonkind",
+    "mana_cost": "{1}{R}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{1}, {T}: Add two mana in any combination of colors. Spend this mana only to cast Dragon spells or activate abilities of Dragons.\n{R}, {T}, Sacrifice this artifact: Look at the top seven cards of your library. You may reveal a Dragon card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/a/9a1c2cdd-353c-4747-bf0e-b995dd37ffca.jpg?1783926473"
+  },
+  "urza's incubator": {
+    "name_en": "Urza's Incubator",
+    "mana_cost": "{3}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this artifact enters, choose a creature type.\nCreature spells of the chosen type cost {2} less to cast.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/4/c4589226-6072-409b-b598-ebd87f675a6a.jpg?1783911208"
+  },
+  "enlightened tutor": {
+    "name_en": "Enlightened Tutor",
+    "mana_cost": "{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/c/1c9675fb-1a89-420f-aea8-50e0642f549c.jpg?1783918516"
+  },
+  "scourge of the throne": {
+    "name_en": "Scourge of the Throne",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 5,
+    "toughness": 5,
+    "oracle_text": "Flying\nDethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)\nWhenever this creature attacks for the first time each turn, if it's attacking the player with the most life or tied for most life, untap all attacking creatures. After this phase, there is an additional combat phase.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/d/cd44f295-c4c8-4f47-9d51-d5ba578f7f8d.jpg?1783907061"
+  },
+  "ganax, astral hunter": {
+    "name_en": "Ganax, Astral Hunter",
+    "mana_cost": "{4}{R}",
+    "type_line": "Legendary Creature — Dragon",
+    "power": 3,
+    "toughness": 4,
+    "oracle_text": "Flying\nWhenever Ganax or another Dragon you control enters, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nChoose a Background (You can have a Background as a second commander.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/f/9f5bb319-29b2-4a7c-82e9-f8b5e47909a1.jpg?1783922742"
+  },
+  "orim's chant": {
+    "name_en": "Orim's Chant",
+    "mana_cost": "{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Kicker {W} (You may pay an additional {W} as you cast this spell.)\nTarget player can't cast spells this turn. If this spell was kicked, creatures can't attack this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/e/ee241079-1e5a-4224-b9cb-4fd3e0da687c.jpg?1783911218"
+  },
+  "cavern of souls": {
+    "name_en": "Cavern of Souls",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/a/3aad15a2-8a1b-4460-9b06-e85863081878.jpg?1783913719"
+  },
+  "kolaghan warmonger": {
+    "name_en": "Kolaghan Warmonger",
+    "mana_cost": "{2}{R}",
+    "type_line": "Creature — Ogre Warrior",
+    "power": 3,
+    "toughness": 2,
+    "oracle_text": "Haste\nWhenever this creature attacks, look at the top six cards of your library. You may reveal a Dragon card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/3/8361d9e2-b9fc-4d46-a1ba-a24139157f26.jpg?1783916523"
+  },
+  "angel of destiny": {
+    "name_en": "Angel of Destiny",
+    "mana_cost": "{3}{W}{W}",
+    "type_line": "Creature — Angel Cleric",
+    "power": 2,
+    "toughness": 6,
+    "oracle_text": "Flying, double strike\nWhenever a creature you control deals combat damage to a player, you and that player each gain that much life.\nAt the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/8/9897074a-0ac4-4d1a-9aac-e77830cc5c78.jpg?1783929425"
+  },
+  "pearl medallion": {
+    "name_en": "Pearl Medallion",
+    "mana_cost": "{2}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "White spells you cast cost {1} less to cast.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/2/1225264f-b298-4b56-b208-c5da87bd6867.jpg?1783911209"
+  },
+  "mines of moria": {
+    "name_en": "Mines of Moria",
+    "mana_cost": "",
+    "type_line": "Legendary Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Mines of Moria enters tapped unless you control a legendary creature.\n{T}: Add {R}.\n{3}{R}, {T}, Exile three cards from your graveyard: Create two Treasure tokens.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/b/0be723d6-4ada-4c3f-b87b-8ab83a4bbb8f.jpg?1783916232"
+  },
+  "twinflame tyrant": {
+    "name_en": "Twinflame Tyrant",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 3,
+    "toughness": 5,
+    "oracle_text": "Flying\nIf a source you control would deal damage to an opponent or a permanent an opponent controls, it deals double that damage instead.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/e/1eb34f51-0bd2-43c3-af95-2ce8dabcc7bb.jpg?1783909099"
+  },
+  "herald's horn": {
+    "name_en": "Herald's Horn",
+    "mana_cost": "{3}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this artifact enters, choose a creature type.\nCreature spells you cast of the chosen type cost {1} less to cast.\nAt the beginning of your upkeep, look at the top card of your library. If it's a creature card of the chosen type, you may reveal it and put it into your hand.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/b/4bfa71d4-4125-4404-9c24-979401bae592.jpg?1783913840"
+  },
+  "atsushi, the blazing sky": {
+    "name_en": "Atsushi, the Blazing Sky",
+    "mana_cost": "{2}{R}{R}",
+    "type_line": "Legendary Creature — Dragon Spirit",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Flying, trample\nWhen Atsushi dies, choose one —\n• Exile the top two cards of your library. Until the end of your next turn, you may play those cards.\n• Create three Treasure tokens.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/6/06658540-0104-428f-91b1-40552826e781.jpg?1783903777"
+  },
+  "sarkhan, fireblood": {
+    "name_en": "Sarkhan, Fireblood",
+    "mana_cost": "{1}{R}{R}",
+    "type_line": "Legendary Planeswalker — Sarkhan",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "+1: You may discard a card. If you do, draw a card.\n+1: Add two mana in any combination of colors. Spend this mana only to cast Dragon spells.\n−7: Create four 5/5 red Dragon creature tokens with flying.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/8/8818250f-a844-4430-853e-0a034aa97485.jpg?1783908670"
+  },
+  "elspeth, storm slayer": {
+    "name_en": "Elspeth, Storm Slayer",
+    "mana_cost": "{3}{W}{W}",
+    "type_line": "Legendary Planeswalker — Elspeth",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "If one or more tokens would be created under your control, twice that many of those tokens are created instead.\n+1: Create a 1/1 white Soldier creature token.\n0: Put a +1/+1 counter on each creature you control. Those creatures gain flying until your next turn.\n−3: Destroy target creature an opponent controls with mana value 3 or greater.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/3/73a065e3-b530-4e62-ab3c-4f6f908184ec.jpg?1783907414"
+  },
+  "abrade": {
+    "name_en": "Abrade",
+    "mana_cost": "{1}{R}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Choose one —\n• Abrade deals 3 damage to target creature.\n• Destroy target artifact.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/a/1add1757-c1f8-448a-b279-c6940fb7ad5f.jpg?1783903778"
+  },
+  "giada, font of hope": {
+    "name_en": "Giada, Font of Hope",
+    "mana_cost": "{1}{W}",
+    "type_line": "Legendary Creature — Angel",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "Flying, vigilance\nEach other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.\n{T}: Add {W}. Spend this mana only to cast an Angel spell.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/a/8ae6fc26-cfad-4da8-98d9-49c27c24d293.jpg?1783909085"
+  },
+  "esper sentinel": {
+    "name_en": "Esper Sentinel",
+    "mana_cost": "{W}",
+    "type_line": "Artifact Creature — Human Soldier",
+    "power": 1,
+    "toughness": 1,
+    "oracle_text": "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/3/f3537373-ef54-4578-9d05-6216420ee349.jpg?1783926893"
+  },
+  "serra ascendant": {
+    "name_en": "Serra Ascendant",
+    "mana_cost": "{W}",
+    "type_line": "Creature — Human Monk",
+    "power": 1,
+    "toughness": 1,
+    "oracle_text": "Lifelink (Damage dealt by this creature also causes you to gain that much life.)\nAs long as you have 30 or more life, this creature gets +5/+5 and has flying.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/a/0a22ee47-fc56-436d-8570-88fbff421027.jpg?1783935554"
+  },
+  "akroma's will": {
+    "name_en": "Akroma's Will",
+    "mana_cost": "{3}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Creatures you control gain flying, vigilance, and double strike until end of turn.\n• Creatures you control gain lifelink, indestructible, and protection from each color until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/0/608cdbdb-6f7e-438a-bab0-0e7782435f0f.jpg?1783913897"
+  },
+  "court of grace": {
+    "name_en": "Court of Grace",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "When this enchantment enters, you become the monarch.\nAt the beginning of your upkeep, create a 1/1 white Spirit creature token with flying. If you're the monarch, create a 4/4 white Angel creature token with flying instead.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/2/02f0be1b-554e-4b61-b495-6e2a7369cdb1.jpg?1783928885"
+  },
+  "glorybringer": {
+    "name_en": "Glorybringer",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Flying, haste\nYou may exert this creature as it attacks. When you do, it deals 4 damage to target non-Dragon creature an opponent controls. (An exerted creature won't untap during your next untap step.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/6/06f90d62-6d21-47b1-a427-eb25a42f4dcb.jpg?1783907070"
+  },
+  "soul of new phyrexia": {
+    "name_en": "Soul of New Phyrexia",
+    "mana_cost": "{6}",
+    "type_line": "Artifact Creature — Phyrexian Avatar",
+    "power": 6,
+    "toughness": 6,
+    "oracle_text": "Trample\n{5}: Permanents you control gain indestructible until end of turn.\n{5}, Exile this card from your graveyard: Permanents you control gain indestructible until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/3/c3b6480a-9b25-42a2-b62c-1f375216b211.jpg?1783915398"
+  },
+  "torbran, thane of red fell": {
+    "name_en": "Torbran, Thane of Red Fell",
+    "mana_cost": "{1}{R}{R}{R}",
+    "type_line": "Legendary Creature — Dwarf Noble",
+    "power": 2,
+    "toughness": 4,
+    "oracle_text": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/9/79f591cd-d277-4ba5-b1bf-1c09cac9cb8a.jpg?1783932614"
+  },
+  "sephara, sky's blade": {
+    "name_en": "Sephara, Sky's Blade",
+    "mana_cost": "{4}{W}{W}{W}",
+    "type_line": "Legendary Creature — Angel",
+    "power": 7,
+    "toughness": 7,
+    "oracle_text": "You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost.\nFlying, lifelink\nOther creatures you control with flying have indestructible. (Damage and effects that say \"destroy\" don't destroy them.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/2/729ee848-6c27-4202-b2bc-605f45209468.jpg?1783915714"
+  },
+  "shadowspear": {
+    "name_en": "Shadowspear",
+    "mana_cost": "{1}",
+    "type_line": "Legendary Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +1/+1 and has trample and lifelink.\n{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.\nEquip {2}",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/3/939c6e19-4b27-4023-bb9c-ae440f91e21c.jpg?1783931515"
+  },
+  "sunblast angel": {
+    "name_en": "Sunblast Angel",
+    "mana_cost": "{4}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 4,
+    "toughness": 5,
+    "oracle_text": "Flying\nWhen this creature enters, destroy all tapped creatures.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/8/680f7d5c-d518-4ebb-92d5-e835cd9eafe0.jpg?1783926229"
+  },
+  "the wanderer": {
+    "name_en": "The Wanderer",
+    "mana_cost": "{3}{W}",
+    "type_line": "Legendary Planeswalker",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Prevent all noncombat damage that would be dealt to you and other permanents you control.\n−2: Exile target creature with power 4 or greater.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/6/c6ec3686-cecd-4dee-8a68-c3e4baec25ca.jpg?1783915443"
+  },
+  "inferno of the star mounts": {
+    "name_en": "Inferno of the Star Mounts",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Legendary Creature — Dragon",
+    "power": 6,
+    "toughness": 6,
+    "oracle_text": "This spell can't be countered.\nFlying, haste\n{R}: Inferno of the Star Mounts gets +1/+0 until end of turn. When its power becomes 20 this way, it deals 20 damage to any target.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/7/c788c6a6-20d9-4a93-a898-330b085226c4.jpg?1783926476"
+  },
+  "nesting dragon": {
+    "name_en": "Nesting Dragon",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 5,
+    "toughness": 4,
+    "oracle_text": "Flying\nLandfall — Whenever a land you control enters, create a 0/2 red Dragon Egg creature token with defender and \"When this token dies, create a 2/2 red Dragon creature token with flying and '{R}: This token gets +1/+0 until end of turn.'\"",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/2/626db678-2dec-4026-af5a-83e834692ba0.jpg?1783907063"
+  },
+  "gamble": {
+    "name_en": "Gamble",
+    "mana_cost": "{R}",
+    "type_line": "Sorcery",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Search your library for a card, put that card into your hand, discard a card at random, then shuffle.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/e/8e37fae5-ddd0-4e16-8581-71579f89d9c5.jpg?1783918462"
+  },
+  "liliana the faultless": {
+    "name_en": "Liliana the Faultless",
+    "mana_cost": "{W}",
+    "type_line": "Legendary Creature — Human Cleric",
+    "power": 1,
+    "toughness": 1,
+    "oracle_text": "Whenever another creature or planeswalker you control enters, you gain 1 life.\n{1}, {T}, Discard a card: Another target creature or planeswalker you control gains hexproof until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/0/70d8c400-87dc-4f15-808f-e54a95d779fc.jpg?1788329194"
+  },
+  "teferi's protection": {
+    "name_en": "Teferi's Protection",
+    "mana_cost": "{2}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)\nExile Teferi's Protection.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/8/483fa1cb-1e35-44f2-a143-98c0f107f5ca.jpg?1783921926"
+  },
+  "smaug the magnificent": {
+    "name_en": "Smaug the Magnificent",
+    "mana_cost": "{2}{R}{R}",
+    "type_line": "Legendary Creature — Dragon",
+    "power": 4,
+    "toughness": 3,
+    "oracle_text": "Flying, haste\nWhenever Smaug attacks, he deals damage equal to the number of Treasures you control to any target.\nAt the beginning of your upkeep, create a Treasure token.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/a/6a5d8fad-2ffd-4645-8c49-907999b6cecf.jpg?1783902784"
+  },
+  "bishop of wings": {
+    "name_en": "Bishop of Wings",
+    "mana_cost": "{W}{W}",
+    "type_line": "Creature — Human Cleric",
+    "power": 1,
+    "toughness": 4,
+    "oracle_text": "Whenever an Angel you control enters, you gain 4 life.\nWhenever an Angel you control dies, create a 1/1 white Spirit creature token with flying.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/a/ca42da05-330d-4050-a580-dc00f6faff24.jpg?1783933032"
+  },
+  "ruby medallion": {
+    "name_en": "Ruby Medallion",
+    "mana_cost": "{2}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Red spells you cast cost {1} less to cast.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/3/630febf5-58ff-4dab-a5a8-575ebc5435a6.jpg?1783911209"
+  },
+  "inspiring overseer": {
+    "name_en": "Inspiring Overseer",
+    "mana_cost": "{2}{W}",
+    "type_line": "Creature — Angel Cleric",
+    "power": 2,
+    "toughness": 1,
+    "oracle_text": "Flying\nWhen this creature enters, you gain 1 life and draw a card.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/9/79016cf3-6eea-4b21-9ff3-f187d606e19a.jpg?1787563124"
+  },
+  "sarkhan's triumph": {
+    "name_en": "Sarkhan's Triumph",
+    "mana_cost": "{2}{R}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Search your library for a Dragon creature card, reveal it, put it into your hand, then shuffle.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/9/f9a0ff4d-060e-41dc-8b79-1fa42838adf2.jpg?1783938586"
+  },
+  "terror of the peaks": {
+    "name_en": "Terror of the Peaks",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 5,
+    "toughness": 4,
+    "oracle_text": "Flying\nSpells your opponents cast that target this creature cost an additional 3 life to cast.\nWhenever another creature you control enters, this creature deals damage equal to that creature's power to any target.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/0/904ff94a-4db4-44a6-8593-89c32905b3fc.jpg?1783911813"
+  },
+  "sarkhan, dragon ascendant": {
+    "name_en": "Sarkhan, Dragon Ascendant",
+    "mana_cost": "{1}{R}",
+    "type_line": "Legendary Creature — Human Druid",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "When Sarkhan enters, you may behold a Dragon. If you do, create a Treasure token. (To behold a Dragon, choose a Dragon you control or reveal a Dragon card from your hand.)\nWhenever a Dragon you control enters, put a +1/+1 counter on Sarkhan. Until end of turn, Sarkhan becomes a Dragon in addition to his other types and gains flying.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/2/c2200646-7b7c-489d-bbae-16b03e1d7fb2.jpg?1783907353"
+  },
+  "fable of the mirror-breaker": {
+    "name_en": "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki",
+    "mana_cost": "{2}{R}",
+    "type_line": "Enchantment — Saga",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Create a 2/2 red Goblin Shaman creature token with \"Whenever this token attacks, create a Treasure token.\"\nII — You may discard up to two cards. If you do, draw that many cards.\nIII — Exile this Saga, then return it to the battlefield transformed under your control.",
+    "image_uri": null
+  },
+  "generous gift": {
+    "name_en": "Generous Gift",
+    "mana_cost": "{2}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Destroy target permanent. Its controller creates a 3/3 green Elephant creature token.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/c/fc70e127-ffc8-45ed-9ca3-7f9f926ac4d5.jpg?1783913897"
+  },
+  "dragon's hoard": {
+    "name_en": "Dragon's Hoard",
+    "mana_cost": "{3}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Whenever a Dragon you control enters, put a gold counter on this artifact.\n{T}, Remove a gold counter from this artifact: Draw a card.\n{T}: Add one mana of any color.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/e/3ee80876-6e87-46c4-a6fd-ff6752db3032.jpg?1783907014"
+  },
+  "bruna, the fading light": {
+    "name_en": "Bruna, the Fading Light",
+    "mana_cost": "{5}{W}{W}",
+    "type_line": "Legendary Creature — Angel Horror",
+    "power": 5,
+    "toughness": 7,
+    "oracle_text": "When you cast this spell, you may return target Angel or Human creature card from your graveyard to the battlefield.\nFlying, vigilance\n(Melds with Gisela, the Broken Blade.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/f/6fccdb60-5fce-4a6e-a709-b986f9a4b653.jpg?1783908189"
+  },
+  "stoneforge mystic": {
+    "name_en": "Stoneforge Mystic",
+    "mana_cost": "{1}{W}",
+    "type_line": "Creature — Kor Artificer",
+    "power": 1,
+    "toughness": 2,
+    "oracle_text": "When this creature enters, you may search your library for an Equipment card, reveal it, put it into your hand, then shuffle.\n{1}{W}, {T}: You may put an Equipment card from your hand onto the battlefield.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/d/4d3473d0-b46f-41f5-ac1e-ba217f7747d4.jpg?1783930209"
+  },
+  "the arkenstone": {
+    "name_en": "The Arkenstone // Seek the Heart",
+    "mana_cost": "{5}",
+    "type_line": "Legendary Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Creatures you control get +1/+1.\nAt the beginning of your end step, draw a card.",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/5/a56a88ba-fcfa-4b56-bdae-a080b297b871.jpg?1783902783"
+  },
+  "mox amber": {
+    "name_en": "Mox Amber",
+    "mana_cost": "{0}",
+    "type_line": "Legendary Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add one mana of any color among legendary creatures and planeswalkers you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/6/66024e69-ad60-4c9a-a0ca-da138d33ad80.jpg?1797246666"
+  },
+  "starfield shepherd": {
+    "name_en": "Starfield Shepherd",
+    "mana_cost": "{3}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 3,
+    "toughness": 2,
+    "oracle_text": "Flying\nWhen this creature enters, search your library for a basic Plains card or a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nWarp {1}{W} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/2/1226e575-aa78-4c68-be1d-6e5c2dc6315b.jpg?1783905988"
+  },
+  "linvala, keeper of silence": {
+    "name_en": "Linvala, Keeper of Silence",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Legendary Creature — Angel",
+    "power": 3,
+    "toughness": 4,
+    "oracle_text": "Flying\nActivated abilities of creatures your opponents control can't be activated.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/d/dded98c3-17cb-4a43-a209-289ceb11df39.jpg?1783930467"
+  },
+  "lightning greaves": {
+    "name_en": "Lightning Greaves",
+    "mana_cost": "{2}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/8/08005be9-fbf4-43e6-a742-b1fb8196c4a5.jpg?1783903738"
+  },
+  "chandra, torch of defiance": {
+    "name_en": "Chandra, Torch of Defiance",
+    "mana_cost": "{2}{R}{R}",
+    "type_line": "Legendary Planeswalker — Chandra",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "+1: Exile the top card of your library. You may cast that card. If you don't, Chandra deals 2 damage to each opponent.\n+1: Add {R}{R}.\n−3: Chandra deals 4 damage to target creature.\n−7: You get an emblem with \"Whenever you cast a spell, this emblem deals 5 damage to any target.\"",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/0/40cb22c8-cb03-45c9-bb0e-b8cabdcc43cd.jpg?1788329325"
+  },
+  "cosmos elixir": {
+    "name_en": "Cosmos Elixir",
+    "mana_cost": "{4}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "At the beginning of your end step, draw a card if your life total is greater than your starting life total. Otherwise, you gain 2 life.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/b/6bf084fe-7762-49c5-974a-cdecc10666b3.jpg?1783928186"
+  },
+  "exemplar of light": {
+    "name_en": "Exemplar of Light",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Flying\nWhenever you gain life, put a +1/+1 counter on this creature.\nWhenever you put one or more +1/+1 counters on this creature, draw a card. This ability triggers only once each turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/7/b7393efb-da40-4b55-a6ff-ce774f0815f9.jpg?1787563150"
+  },
+  "silence": {
+    "name_en": "Silence",
+    "mana_cost": "{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Your opponents can't cast spells this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/c/1c2b13b1-31f0-4676-88a7-53f3a190e9a2.jpg?1783939940"
+  },
+  "ajani resolute": {
+    "name_en": "Ajani Resolute",
+    "mana_cost": "{1}{W}",
+    "type_line": "Legendary Planeswalker — Ajani",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Whenever you gain life, put a loyalty counter on Ajani.\n0: You gain 1 life.\n−4: Create a 2/2 white Cat Soldier creature token named Ajani's Pridemate with \"Whenever you gain life, put a +1/+1 counter on this token.\"\n−10: You get an emblem with \"Creatures you control get +2/+2.\"",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/5/a5e1a7dd-8c49-4435-935c-bcc78704082b.jpg?1788329189"
+  },
+  "goldspan dragon": {
+    "name_en": "Goldspan Dragon",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Flying, haste\nWhenever this creature attacks or becomes the target of a spell, create a Treasure token.\nTreasures you control have \"{T}, Sacrifice this artifact: Add two mana of any one color.\"",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/4/848c1951-90fa-4f01-9aed-76f1afcd9995.jpg?1783903774"
+  },
+  "arcane signet": {
+    "name_en": "Arcane Signet",
+    "mana_cost": "{2}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add one mana of any color in your commander's color identity.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/6/c6b6117c-faab-4bbb-b851-07bd8061ef03.jpg?1789644435"
+  },
+  "jeska's will": {
+    "name_en": "Jeska's Will",
+    "mana_cost": "{2}{R}",
+    "type_line": "Sorcery",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Add {R} for each card in target opponent's hand.\n• Exile the top three cards of your library. You may play them this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/9/99e0c371-1024-4432-9fd9-3bc29c8d38e4.jpg?1797249574"
+  },
+  "authority of the consuls": {
+    "name_en": "Authority of the Consuls",
+    "mana_cost": "{W}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Creatures your opponents control enter tapped.\nWhenever a creature an opponent controls enters, you gain 1 life.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/2/42ce2d7f-5924-47c0-b5ed-dacf9f9617a0.jpg?1783909087"
+  },
+  "kor haven": {
+    "name_en": "Kor Haven",
+    "mana_cost": "",
+    "type_line": "Legendary Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{1}{W}, {T}: Prevent all combat damage that would be dealt by target attacking creature this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/d/3d5529ca-5c20-4dfd-8595-96d6dfa6debe.jpg?1783945806"
+  },
+  "comeuppance": {
+    "name_en": "Comeuppance",
+    "mana_cost": "{3}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/6/b63d828d-4f62-424b-969a-00dcc4651b56.jpg?1783913033"
+  },
+  "lathliss, dragon queen": {
+    "name_en": "Lathliss, Dragon Queen",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Legendary Creature — Dragon",
+    "power": 6,
+    "toughness": 6,
+    "oracle_text": "Flying\nWhenever another nontoken Dragon you control enters, create a 5/5 red Dragon creature token with flying.\n{1}{R}: Dragons you control get +1/+0 until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/c/0cb48015-627b-49cd-8dc3-d446e82b8172.jpg?1783907068"
+  },
+  "big score": {
+    "name_en": "Big Score",
+    "mana_cost": "{3}{R}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As an additional cost to cast this spell, discard a card.\nDraw two cards and create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/3/3383a939-4ab3-4546-9995-6c65cd3f4441.jpg?1783903010"
+  },
+  "skred": {
+    "name_en": "Skred",
+    "mana_cost": "{R}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Skred deals damage to target creature equal to the number of snow permanents you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/3/b3d6d42a-7607-4361-acc4-7f3cb956bfc9.jpg?1783943335"
+  },
+  "loyal tutor": {
+    "name_en": "Loyal Tutor",
+    "mana_cost": "{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Search your library for a planeswalker card, reveal it, then shuffle and put that card on top.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/9/490dae91-94ce-42a9-a11f-6c5e77c4e486.jpg?1788878096"
+  },
+  "there and back again": {
+    "name_en": "There and Back Again",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Enchantment — Saga",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Up to one target creature can't block for as long as you control this Saga. The Ring tempts you.\nII — Search your library for a Mountain card, put it onto the battlefield, then shuffle.\nIII — Create Smaug, a legendary 6/6 red Dragon creature token with flying, haste, and \"When Smaug dies, create fourteen Treasure tokens.\"",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/3/939b0bd0-24ea-45de-a2d3-37bbf6a3e6f9.jpg?1783916275"
+  },
+  "flawless maneuver": {
+    "name_en": "Flawless Maneuver",
+    "mana_cost": "{2}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "If you control a commander, you may cast this spell without paying its mana cost.\nCreatures you control gain indestructible until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/f/3ffe82a4-584e-4ebd-9551-a745bed01e26.jpg?1789599786"
+  },
+  "sokenzan, crucible of defiance": {
+    "name_en": "Sokenzan, Crucible of Defiance",
+    "mana_cost": "",
+    "type_line": "Legendary Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {R}.\nChannel — {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. This ability costs {1} less to activate for each legendary creature you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/a/aa548dcd-c1dd-492d-a69f-c65dfeef0633.jpg?1783923814"
+  },
+  "embercleave": {
+    "name_en": "Embercleave",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Legendary Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Flash\nThis spell costs {1} less to cast for each attacking creature you control.\nWhen Embercleave enters, attach it to target creature you control.\nEquipped creature gets +1/+1 and has double strike and trample.\nEquip {3}",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/a/aaae15dd-11b6-4421-99e9-365c7fe4a5d6.jpg?1783932625"
+  },
+  "archangel of tithes": {
+    "name_en": "Archangel of Tithes",
+    "mana_cost": "{1}{W}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 3,
+    "toughness": 5,
+    "oracle_text": "Flying\nAs long as this creature is untapped, creatures can't attack you or planeswalkers you control unless their controller pays {1} for each of those creatures.\nAs long as this creature is attacking, creatures can't block unless their controller pays {1} for each of those creatures.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/8/c853d04c-864b-491c-8c6f-72d2d4874d2f.jpg?1783911861"
+  },
+  "haven of the spirit dragon": {
+    "name_en": "Haven of the Spirit Dragon",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a Dragon creature spell.\n{2}, {T}, Sacrifice this land: Return target Dragon creature card or Ugin planeswalker card from your graveyard to your hand.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/0/d0c552da-874e-49eb-b221-47220b8b7786.jpg?1783906982"
+  },
+  "resplendent angel": {
+    "name_en": "Resplendent Angel",
+    "mana_cost": "{1}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Flying\nAt the beginning of each end step, if you gained 5 or more life this turn, create a 4/4 white Angel creature token with flying and vigilance.\n{3}{W}{W}{W}: Until end of turn, this creature gets +2/+2 and gains lifelink.",
+    "image_uri": "https://cards.scryfall.io/normal/front/5/9/59adbd35-9959-4a0f-babf-46ea3c15f018.jpg?1783913805"
+  },
+  "curse-marred demon": {
+    "name_en": "Curse-Marred Demon",
+    "mana_cost": "{2}{R}{R}",
+    "type_line": "Creature — Demon",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Flying, trample\nWhen this creature enters, search your library for a card, put it into your hand, shuffle, then discard a card at random.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/f/8f827e50-0a08-4bc8-98b1-b26c9af15ef2.jpg?1789470818"
+  },
+  "irencrag feat": {
+    "name_en": "Irencrag Feat",
+    "mana_cost": "{1}{R}{R}{R}",
+    "type_line": "Sorcery",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Add seven {R}. You can cast only one more spell this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/5/b5bcf822-e129-45f6-9403-310ce9410f3b.jpg?1783932622"
+  },
+  "swords to plowshares": {
+    "name_en": "Swords to Plowshares",
+    "mana_cost": "{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Exile target creature. Its controller gains life equal to its power.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/7/f7e12477-d59f-442b-a678-1be746d0b7be.jpg?1789599810"
+  },
+  "war room": {
+    "name_en": "War Room",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{3}, {T}, Pay life equal to the number of colors in your commanders' color identity: Draw a card.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/7/0775b4be-881c-4832-8954-d961064315b6.jpg?1783903712"
+  },
+  "panharmonicon": {
+    "name_en": "Panharmonicon",
+    "mana_cost": "{4}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "If an artifact or creature entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/9/998d0cc8-ca2a-41c3-ab65-d05c26ab8278.jpg?1783921789"
+  },
+  "grand abolisher": {
+    "name_en": "Grand Abolisher",
+    "mana_cost": "{W}{W}",
+    "type_line": "Creature — Human Cleric",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/e/ee793ed2-7d59-4640-8868-ad486600df2c.jpg?1783912003"
+  },
+  "bolt bend": {
+    "name_en": "Bolt Bend",
+    "mana_cost": "{3}{R}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "This spell costs {3} less to cast if you control a creature with power 4 or greater.\nChange the target of target spell or ability with a single target.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/7/771b9f25-76f8-4da9-b3ab-ee51f4ad32d9.jpg?1783904804"
+  },
+  "the misty mountains cold": {
+    "name_en": "The Misty Mountains Cold",
+    "mana_cost": "{2}{R}",
+    "type_line": "Enchantment — Saga",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI, II, III, IV — Create a Treasure token. Then if you control four or more Treasures, sacrifice this Saga. If you do, create a 6/6 red Dragon creature token with flying. (A Treasure token is an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/d/3d5f35ff-4146-4844-9da5-031461cc8c05.jpg?1784673451"
+  },
+  "forgotten cave": {
+    "name_en": "Forgotten Cave",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "This land enters tapped.\n{T}: Add {R}.\nCycling {R} ({R}, Discard this card: Draw a card.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/e/def316dd-0fed-4595-9c8d-23a0123d8d20.jpg?1783908602"
+  },
+  "dragonlord's servant": {
+    "name_en": "Dragonlord's Servant",
+    "mana_cost": "{1}{R}",
+    "type_line": "Creature — Goblin Shaman",
+    "power": 1,
+    "toughness": 3,
+    "oracle_text": "Dragon spells you cast cost {1} less to cast.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/e/be6fa0dc-74e7-4fad-9bdd-8e986612577a.jpg?1783907072"
+  },
+  "hellkite tyrant": {
+    "name_en": "Hellkite Tyrant",
+    "mana_cost": "{4}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 6,
+    "toughness": 5,
+    "oracle_text": "Flying, trample\nWhenever this creature deals combat damage to a player, gain control of all artifacts that player controls.\nAt the beginning of your upkeep, if you control twenty or more artifacts, you win the game.",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/7/a7cb4100-1696-4393-8f1f-634018e0b78f.jpg?1783908487"
+  },
+  "path of ancestry": {
+    "name_en": "Path of Ancestry",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "This land enters tapped.\n{T}: Add one mana of any color in your commander's color identity. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/1/b1aaa7b0-1cac-4a92-b880-7ef1ac00618f.jpg?1785759407"
+  },
+  "nova hellkite": {
+    "name_en": "Nova Hellkite",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 4,
+    "toughness": 5,
+    "oracle_text": "Flying, haste\nWhen this creature enters, it deals 1 damage to target creature an opponent controls.\nWarp {2}{R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/2/424af0d0-398c-4d78-9ad5-2171bf1bcbd1.jpg?1783905950"
+  },
+  "dragon tempest": {
+    "name_en": "Dragon Tempest",
+    "mana_cost": "{1}{R}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Whenever a creature you control with flying enters, it gains haste until end of turn.\nWhenever a Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/9/39ac7ad0-e570-4209-988c-7c0f9b9d2004.jpg?1783907139"
+  },
+  "ajani, strength of the pride": {
+    "name_en": "Ajani, Strength of the Pride",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Legendary Planeswalker — Ajani",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "+1: You gain life equal to the number of creatures you control plus the number of planeswalkers you control.\n−2: Create a 2/2 white Cat Soldier creature token named Ajani's Pridemate with \"Whenever you gain life, put a +1/+1 counter on this token.\"\n0: If you have at least 15 life more than your starting life total, exile Ajani and each artifact and creature your opponents control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/9/79883468-a37c-4894-8d05-6a4d150b7d59.jpg?1783933034"
+  },
+  "nyx lotus": {
+    "name_en": "Nyx Lotus",
+    "mana_cost": "{4}",
+    "type_line": "Legendary Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Nyx Lotus enters tapped.\n{T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/5/b/5bd6353f-d119-40e6-895c-030a11a7a2fe.jpg?1783931514"
+  },
+  "shivan devastator": {
+    "name_en": "Shivan Devastator",
+    "mana_cost": "{X}{R}",
+    "type_line": "Creature — Dragon Hydra",
+    "power": 0,
+    "toughness": 0,
+    "oracle_text": "Flying, haste\nThis creature enters with X +1/+1 counters on it.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/f/1f5d274c-3a03-4f0d-97e8-7eef6508105d.jpg?1783921310"
+  },
+  "seraph sanctuary": {
+    "name_en": "Seraph Sanctuary",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "When this land enters, you gain 1 life.\nWhenever an Angel you control enters, you gain 1 life.\n{T}: Add {C}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/1/e1c1fa29-362f-40b4-b67f-513f6592fb3b.jpg?1783937848"
+  },
+  "vandalblast": {
+    "name_en": "Vandalblast",
+    "mana_cost": "{R}",
+    "type_line": "Sorcery",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Destroy target artifact you don't control.\nOverload {4}{R} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/1/71067239-d46f-4201-a91c-6aa4c41fa8b1.jpg?1783903232"
+  },
+  "three tree city": {
+    "name_en": "Three Tree City",
+    "mana_cost": "",
+    "type_line": "Legendary Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As Three Tree City enters, choose a creature type.\n{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to the number of creatures you control of the chosen type.",
+    "image_uri": "https://cards.scryfall.io/normal/front/5/6/56f88a48-cced-4a9d-8c19-e4f105f0d8a2.jpg?1783910782"
+  },
+  "dragonspeaker shaman": {
+    "name_en": "Dragonspeaker Shaman",
+    "mana_cost": "{1}{R}{R}",
+    "type_line": "Creature — Human Barbarian Shaman",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "Dragon spells you cast cost {2} less to cast.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/b/7b0a2799-197e-4d61-ab23-67d974458a05.jpg?1783926111"
+  },
+  "den of the bugbear": {
+    "name_en": "Den of the Bugbear",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "If you control two or more other lands, this land enters tapped.\n{T}: Add {R}.\n{3}{R}: Until end of turn, this land becomes a 3/2 red Goblin creature with \"Whenever this creature attacks, create a 1/1 red Goblin creature token that's tapped and attacking.\" It's still a land.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/2/f231caf8-56c0-4719-a90d-5e5efbee3148.jpg?1783926435"
+  },
+  "minas tirith": {
+    "name_en": "Minas Tirith",
+    "mana_cost": "",
+    "type_line": "Legendary Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Minas Tirith enters tapped unless you control a legendary creature.\n{T}: Add {W}.\n{1}{W}, {T}: Draw a card. Activate only if you attacked with two or more creatures this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/3/b38b6760-616f-4b11-8ce7-ac1223c7fd53.jpg?1783916236"
+  },
+  "archangel of thune": {
+    "name_en": "Archangel of Thune",
+    "mana_cost": "{3}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 3,
+    "toughness": 4,
+    "oracle_text": "Flying\nLifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhenever you gain life, put a +1/+1 counter on each creature you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/5/15c34447-b0f4-4fcc-b557-23c92850b31b.jpg?1783930222"
+  },
+  "chandra, dressed to kill": {
+    "name_en": "Chandra, Dressed to Kill",
+    "mana_cost": "{1}{R}{R}",
+    "type_line": "Legendary Planeswalker — Chandra",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "+1: Add {R}. Chandra deals 1 damage to up to one target player or planeswalker.\n+1: Exile the top card of your library. If it's red, you may cast it this turn.\n−7: Exile the top five cards of your library. You may cast red spells from among them this turn. You get an emblem with \"Whenever you cast a red spell, this emblem deals X damage to any target, where X is the amount of mana spent to cast that spell.\"",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/4/640b112d-fe82-4294-a632-efbb7f2467f5.jpg?1783908124"
+  },
+  "warstorm surge": {
+    "name_en": "Warstorm Surge",
+    "mana_cost": "{5}{R}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Whenever a creature you control enters, it deals damage equal to its power to any target.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/b/dbe1bfe0-0be7-496d-94db-e8028d4d9493.jpg?1783922416"
+  },
+  "defense grid": {
+    "name_en": "Defense Grid",
+    "mana_cost": "{2}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Each spell costs {3} more to cast except during its controller's turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/9/f939dac5-ad71-4163-adde-4f435412477c.jpg?1783943901"
+  },
+  "soul warden": {
+    "name_en": "Soul Warden",
+    "mana_cost": "{W}",
+    "type_line": "Creature — Human Cleric",
+    "power": 1,
+    "toughness": 1,
+    "oracle_text": "Whenever another creature enters, you gain 1 life.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/9/d96266b3-a7cb-40ce-a328-ac13719fe5f0.jpg?1783936677"
+  },
+  "path to exile": {
+    "name_en": "Path to Exile",
+    "mana_cost": "{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+    "image_uri": "https://cards.scryfall.io/normal/front/2/2/22e08a78-55b7-46b0-bd1a-a51548fc1861.jpg?1789599789"
+  },
+  "dragonhawk, fate's tempest": {
+    "name_en": "Dragonhawk, Fate's Tempest",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Legendary Creature — Bird Dragon",
+    "power": 5,
+    "toughness": 5,
+    "oracle_text": "Flying\nWhenever Dragonhawk enters or attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater. You may play those cards until your next end step. At the beginning of your next end step, Dragonhawk deals 2 damage to each opponent for each of those cards that are still exiled.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/6/8659789c-6a2c-439f-a348-b9b1b06c55b8.jpg?1783910824"
+  },
+  "gisela, the broken blade": {
+    "name_en": "Gisela, the Broken Blade",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Legendary Creature — Angel Horror",
+    "power": 4,
+    "toughness": 3,
+    "oracle_text": "Flying, first strike, lifelink\nAt the beginning of your end step, if you both own and control Gisela and a creature named Bruna, the Fading Light, exile them, then meld them into Brisela, Voice of Nightmares.",
+    "image_uri": "https://cards.scryfall.io/normal/front/0/4/04506bad-3856-4184-8dda-941ded60f41a.jpg?1783908181"
+  },
+  "scavenger grounds": {
+    "name_en": "Scavenger Grounds",
+    "mana_cost": "",
+    "type_line": "Land — Desert",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{2}, {T}, Sacrifice a Desert: Exile all graveyards.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/f/9fbe68ba-ffe5-4fe0-ac0a-0b3221e4f395.jpg?1783903197"
+  },
+  "oketra's monument": {
+    "name_en": "Oketra's Monument",
+    "mana_cost": "{3}",
+    "type_line": "Legendary Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "White creature spells you cast cost {1} less to cast.\nWhenever you cast a creature spell, create a 1/1 white Warrior creature token with vigilance.",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/7/a7f1d5a6-bdf2-4b12-b11e-70f58b59dd80.jpg?1783921397"
+  },
+  "utvara hellkite": {
+    "name_en": "Utvara Hellkite",
+    "mana_cost": "{6}{R}{R}",
+    "type_line": "Creature — Dragon",
+    "power": 6,
+    "toughness": 6,
+    "oracle_text": "Flying\nWhenever a Dragon you control attacks, create a 6/6 red Dragon creature token with flying.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/f/df459109-d6ab-4b1d-9570-c7677ff4a014.jpg?1783913307"
+  },
+  "ramunap ruins": {
+    "name_en": "Ramunap Ruins",
+    "mana_cost": "",
+    "type_line": "Land — Desert",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{T}, Pay 1 life: Add {R}.\n{2}{R}{R}, {T}, Sacrifice a Desert: This land deals 2 damage to each opponent.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/2/727beb1f-1445-4398-970c-e31819d54bc6.jpg?1783911872"
+  },
+  "serra paragon": {
+    "name_en": "Serra Paragon",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Creature — Angel",
+    "power": 3,
+    "toughness": 4,
+    "oracle_text": "Flying\nOnce during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains \"When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life.\"",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/e/8e77a410-a053-4349-950c-d59e76b17923.jpg?1783903802"
+  },
+  "sol ring": {
+    "name_en": "Sol Ring",
+    "mana_cost": "{1}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}{C}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/e/8ee443cc-e17a-493b-9c93-1f9e141a30e4.jpg?1789644446"
+  },
+  "mountain": {
+    "name_en": "Mountain",
+    "mana_cost": null,
+    "type_line": "Basic Land — Mountain",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {R}."
+  },
+  "dáin of the ancient halls": {
+    "name_en": "Dáin of the Ancient Halls",
+    "mana_cost": "{3}{R}{W}",
+    "type_line": "Legendary Creature — Dwarf Noble",
+    "power": 4,
+    "toughness": 5,
+    "oracle_text": "Vigilance, haste\nWhenever Dáin attacks, he deals damage equal to the number of Dwarves you control to each opponent.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/0/f0c5ea58-c6b0-4cf0-bc5e-45c9aa780b91.jpg?1785323593"
+  },
+  "giott, king of the dwarves": {
+    "name_en": "Giott, King of the Dwarves",
+    "mana_cost": "{R}{W}",
+    "type_line": "Legendary Creature — Dwarf Noble",
+    "power": 1,
+    "toughness": 1,
+    "oracle_text": "Double strike\nWhenever Giott or another Dwarf you control enters and whenever an Equipment you control enters, you may discard a card. If you do, draw a card.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/a/6a7784de-a10d-4ce6-98a5-aaf3e85773b6.jpg?1783906571"
+  },
+  "kíli the resourceful": {
+    "name_en": "Kíli the Resourceful",
+    "mana_cost": "{1}{W}",
+    "type_line": "Legendary Creature — Dwarf Scout",
+    "power": 1,
+    "toughness": 2,
+    "oracle_text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.\nWhenever another Dwarf or Equipment you control enters, draw a card. This ability triggers only once each turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/8/1805532f-6d99-47d0-9529-5f5831a7fdc8.jpg?1785496242"
+  },
+  "dáin ironfoot": {
+    "name_en": "Dáin Ironfoot",
+    "mana_cost": "{2}{R}",
+    "type_line": "Legendary Creature — Dwarf Warrior",
+    "power": 1,
+    "toughness": 4,
+    "oracle_text": "When Dáin enters, create a colorless Equipment artifact token named Axe with \"Equipped creature gets +1/+0\" and equip {2}. When you do, attach it to target creature you control.\nWhenever Dáin attacks, each equipped attacking creature gains double strike until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/1/7112e460-9160-4535-ad94-93f1f4ac04cf.jpg?1785236701"
+  },
+  "fairgrounds warden": {
+    "name_en": "Fairgrounds Warden",
+    "mana_cost": "{2}{W}",
+    "type_line": "Creature — Dwarf Soldier",
+    "power": 1,
+    "toughness": 3,
+    "oracle_text": "When this creature enters, exile target creature an opponent controls until this creature leaves the battlefield.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/9/49b6c8f3-76b7-4954-8608-023304cdec3e.jpg?1783937234"
+  },
+  "slayers' stronghold": {
+    "name_en": "Slayers' Stronghold",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{R}{W}, {T}: Target creature gets +2/+0 and gains vigilance and haste until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/b/3b2c82ea-6793-407c-ac9f-5fc14d4d09ea.jpg?1783912951"
+  },
+  "an unexpected party": {
+    "name_en": "An Unexpected Party // At the Door",
+    "mana_cost": "{2}{W}{W}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this enchantment enters, choose a creature type.\nCreatures you control of the chosen type get +2/+2.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/a/3aa29fe8-1687-486f-b4df-c04977869ab1.jpg?1783902787"
+  },
+  "hammers of moradin": {
+    "name_en": "Hammers of Moradin",
+    "mana_cost": "{2}{W}",
+    "type_line": "Creature — Dwarf Cleric",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Myriad (Whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)\nWhenever this creature attacks, for each opponent, tap up to one target creature that player controls.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/7/e7429a5b-5579-4c4e-89ff-ee7f43db37e4.jpg?1783922811"
+  },
+  "sigarda's aid": {
+    "name_en": "Sigarda's Aid",
+    "mana_cost": "{W}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "You may cast Aura and Equipment spells as though they had flash.\nWhenever an Equipment you control enters, you may attach it to target creature you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/5/3/531da950-dc96-4050-94a8-e01b73ddd965.jpg?1783928726"
+  },
+  "ancient tomb": {
+    "name_en": "Ancient Tomb",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}{C}. This land deals 2 damage to you.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/d/bd3d4b4b-cf31-4f89-8140-9650edb03c7b.jpg?1797249743"
+  },
+  "rugged prairie": {
+    "name_en": "Rugged Prairie",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{R/W}, {T}: Add {R}{R}, {R}{W}, or {W}{W}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/b/6bd21c9e-de16-4ee9-ae16-6e82b490109d.jpg?1783903721"
+  },
+  "exotic orchard": {
+    "name_en": "Exotic Orchard",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add one mana of any color that a land an opponent controls could produce.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/c/cc14b1ee-5def-42df-8ef6-0d91dba39e3a.jpg?1789599911"
+  },
+  "commander's plate": {
+    "name_en": "Commander's Plate",
+    "mana_cost": "{1}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +3/+3 and has protection from each color that's not in your commander's color identity.\nEquip commander {3}\nEquip {5}",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/9/19992dbd-7a6a-43d3-b1db-01716b2eed27.jpg?1783928762"
+  },
+  "dori, bearer of friends": {
+    "name_en": "Dori, Bearer of Friends",
+    "mana_cost": "{2}{R}",
+    "type_line": "Legendary Creature — Dwarf Warrior",
+    "power": 3,
+    "toughness": 2,
+    "oracle_text": "Trample\nWhen Dori enters, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/2/d2f60ad0-c887-4585-85f8-afcf72fb80d0.jpg?1785323237"
+  },
+  "dáin's company": {
+    "name_en": "Dáin's Company",
+    "mana_cost": "{R}{W}",
+    "type_line": "Creature — Dwarf Warrior",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "This creature has lifelink as long as you control another Dwarf.\nWhen this creature enters, look at the top four cards of your library. You may reveal a Dwarf or Equipment card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/6/36db4405-8589-481f-b627-f26087488337.jpg?1785236717"
+  },
+  "depala, pilot exemplar": {
+    "name_en": "Depala, Pilot Exemplar",
+    "mana_cost": "{1}{R}{W}",
+    "type_line": "Legendary Creature — Dwarf Pilot",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Other Dwarves you control get +1/+1.\nEach Vehicle you control gets +1/+1 as long as it's a creature.\nWhenever Depala becomes tapped, you may pay {X}. If you do, reveal the top X cards of your library, put all Dwarf and Vehicle cards from among them into your hand, then put the rest on the bottom of your library in a random order.",
+    "image_uri": "https://cards.scryfall.io/normal/front/5/9/592f3a92-787e-4180-9d0b-06c973ce8975.jpg?1783937169"
+  },
+  "iron hills blacksmith": {
+    "name_en": "Iron Hills Blacksmith",
+    "mana_cost": "{1}{W}",
+    "type_line": "Creature — Dwarf Artificer",
+    "power": 1,
+    "toughness": 1,
+    "oracle_text": "Double strike\nWhen this creature enters, create a colorless Equipment artifact token named Axe with \"Equipped creature gets +1/+0\" and equip {2}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/3/7/370e09c2-36c5-4662-8350-1db798afad3e.jpg?1784631771"
+  },
+  "battlefield forge": {
+    "name_en": "Battlefield Forge",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{T}: Add {R} or {W}. This land deals 1 damage to you.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/f/ef7d3676-b1db-4329-9201-18f8a6c54ea6.jpg?1789599856"
+  },
+  "clifftop retreat": {
+    "name_en": "Clifftop Retreat",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "This land enters tapped unless you control a Mountain or a Plains.\n{T}: Add {R} or {W}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/d/cd112d5c-102f-45a6-b26c-f80cc97d4df2.jpg?1789599889"
+  },
+  "gimli, counter of kills": {
+    "name_en": "Gimli, Counter of Kills",
+    "mana_cost": "{3}{R}",
+    "type_line": "Legendary Creature — Dwarf Warrior",
+    "power": 4,
+    "toughness": 3,
+    "oracle_text": "Trample\nWhenever a creature an opponent controls dies, Gimli deals 1 damage to that creature's controller.",
+    "image_uri": "https://cards.scryfall.io/normal/front/2/8/28b41c48-0715-49d9-98e5-e82b706da816.jpg?1783916283"
+  },
+  "helm of the host": {
+    "name_en": "Helm of the Host",
+    "mana_cost": "{4}",
+    "type_line": "Legendary Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "At the beginning of combat on your turn, create a token that's a copy of equipped creature, except the token isn't legendary. That token gains haste.\nEquip {5}",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/0/70ffc71f-328d-421d-926b-6f2e45ffb812.jpg?1783903218"
+  },
+  "dwarven reinforcements": {
+    "name_en": "Dwarven Reinforcements",
+    "mana_cost": "{3}{R}",
+    "type_line": "Sorcery",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Create two 2/1 red Dwarf Berserker creature tokens.\nForetell {1}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/0/40bcc7cb-65dd-4bc6-8606-a162fa6c65f7.jpg?1783928230"
+  },
+  "sword of the animist": {
+    "name_en": "Sword of the Animist",
+    "mana_cost": "{2}",
+    "type_line": "Legendary Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +1/+1.\nWhenever equipped creature attacks, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nEquip {2}",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/4/64401acc-d080-4763-b67a-95164c11c69e.jpg?1783915589"
+  },
+  "puresteel paladin": {
+    "name_en": "Puresteel Paladin",
+    "mana_cost": "{W}{W}",
+    "type_line": "Creature — Human Knight",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "Whenever an Equipment you control enters, you may draw a card.\nMetalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/8/d8f8a324-006d-4cb8-9816-620a603b4229.jpg?1783915714"
+  },
+  "fíli and kíli, joyous": {
+    "name_en": "Fíli and Kíli, Joyous",
+    "mana_cost": "{2}{R}",
+    "type_line": "Legendary Creature — Dwarf Bard",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Haste\n{T}: Add {R}{R}. Spend this mana only to cast Dwarf, Equipment, and Saga spells.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/1/e1d12200-ae0b-4155-9853-3ffaf490c84c.jpg?1784377185"
+  },
+  "reyav, master smith": {
+    "name_en": "Reyav, Master Smith",
+    "mana_cost": "{R}{W}",
+    "type_line": "Legendary Creature — Dwarf Artificer",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "Whenever a creature you control that's enchanted or equipped attacks, that creature gains double strike until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/9/0/90307dd6-196d-4d51-9b3f-6ff339882d31.jpg?1783928769"
+  },
+  "glóin, dwarf emissary": {
+    "name_en": "Glóin, Dwarf Emissary",
+    "mana_cost": "{2}{R}",
+    "type_line": "Legendary Creature — Dwarf Advisor",
+    "power": 3,
+    "toughness": 3,
+    "oracle_text": "Whenever you cast a historic spell, create a Treasure token. This ability triggers only once each turn. (Artifacts, legendaries, and Sagas are historic.)\n{T}, Sacrifice a Treasure: Goad target creature. (Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/6/868a2aa7-bcaf-409b-8802-d00ee1f2ae77.jpg?1783916283"
+  },
+  "shared animosity": {
+    "name_en": "Shared Animosity",
+    "mana_cost": "{2}{R}",
+    "type_line": "Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Whenever a creature you control attacks, it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/b/1bd77ae9-c5ba-44af-80e9-7c852722ef6c.jpg?1783913862"
+  },
+  "iron hills": {
+    "name_en": "Iron Hills",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "This land enters tapped.\n{T}: Add {R} or {W}.\n{2}{R}{W}, {T}, Sacrifice this land: Put two +1/+1 counters on target Dwarf you control. Activate only as a sorcery.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/8/78045c43-5cbe-48ff-837d-e7c6baac2937.jpg?1785323594"
+  },
+  "glóin the mighty": {
+    "name_en": "Glóin the Mighty // Easy Pickings",
+    "mana_cost": "{3}{R}",
+    "type_line": "Legendary Creature — Dwarf Warrior",
+    "power": 4,
+    "toughness": 3,
+    "oracle_text": "At the beginning of your first main phase, add {R}{R}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/5/7/5793b8eb-2fc5-454d-8fa2-20346fef167a.jpg?1785324545"
+  },
+  "rogue's passage": {
+    "name_en": "Rogue's Passage",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add {C}.\n{4}, {T}: Target creature can't be blocked this turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/4/4493b62b-f354-47ff-9dcf-cc6e29de77c6.jpg?1785497634"
+  },
+  "conqueror's flail": {
+    "name_en": "Conqueror's Flail",
+    "mana_cost": "{2}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +1/+1 for each color among permanents you control.\nAs long as this Equipment is attached to a creature, your opponents can't cast spells during your turn.\nEquip {2}",
+    "image_uri": "https://cards.scryfall.io/normal/front/d/5/d5f5399a-26c6-4ecd-9715-f6440f6958f1.jpg?1783921792"
+  },
+  "furycalm snarl": {
+    "name_en": "Furycalm Snarl",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this land enters, you may reveal a Mountain or Plains card from your hand. If you don't, this land enters tapped.\n{T}: Add {R} or {W}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/a/f/afc12892-4978-4442-ace5-c4dea5c0ee00.jpg?1783903200"
+  },
+  "bofur, reliable guardian": {
+    "name_en": "Bofur, Reliable Guardian // Concerted Care",
+    "mana_cost": "{W}",
+    "type_line": "Legendary Creature — Dwarf Scout",
+    "power": 1,
+    "toughness": 1,
+    "oracle_text": "Lifelink",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/b/6b8e6435-7de4-41d5-bc7d-8e24c11897d0.jpg?1785496981"
+  },
+  "bruenor battlehammer": {
+    "name_en": "Bruenor Battlehammer",
+    "mana_cost": "{2}{R}{W}",
+    "type_line": "Legendary Creature — Dwarf Warrior",
+    "power": 5,
+    "toughness": 3,
+    "oracle_text": "Each creature you control gets +2/+0 for each Equipment attached to it.\nYou may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/5/3/53e1eb00-412e-4c25-bc7b-6d074330fd97.jpg?1783926450"
+  },
+  "the lonely mountain": {
+    "name_en": "The Lonely Mountain",
+    "mana_cost": "",
+    "type_line": "Land — Mountain",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "({T}: Add {R}.)\nThis land enters tapped unless you control an Equipment.\n{4}{R}, {T}: Create a 2/2 red Dwarf creature token. This ability costs {1} less to activate for each Equipment you control. Activate only as a sorcery.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/3/b39ebc4d-a01a-4401-ab3a-bf6142c93b47.jpg?1784543511"
+  },
+  "thorin, mountain-king": {
+    "name_en": "Thorin, Mountain-king",
+    "mana_cost": "{3}{R}",
+    "type_line": "Legendary Creature — Dwarf Noble",
+    "power": 3,
+    "toughness": 4,
+    "oracle_text": "Trample\nWhen Thorin enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/1/117347af-0dd7-4350-901d-8c8a81387e22.jpg?1783902784"
+  },
+  "colossus hammer": {
+    "name_en": "Colossus Hammer",
+    "mana_cost": "{1}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +10/+10 and loses flying.\nEquip {8} ({8}: Attach to target creature you control. Equip only as a sorcery.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/8/9/897a134e-7e61-4fe1-bbae-23ef1fe5c0cf.jpg?1783926175"
+  },
+  "flowering of the white tree": {
+    "name_en": "Flowering of the White Tree",
+    "mana_cost": "{W}{W}",
+    "type_line": "Legendary Enchantment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Legendary creatures you control get +2/+1 and have ward {1}.\nNonlegendary creatures you control get +1/+1.",
+    "image_uri": "https://cards.scryfall.io/normal/front/2/2/2203b2cd-48e5-471a-85fe-dc81012e5d61.jpg?1783916332"
+  },
+  "icon of ancestry": {
+    "name_en": "Icon of Ancestry",
+    "mana_cost": "{3}",
+    "type_line": "Artifact",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    "image_uri": "https://cards.scryfall.io/normal/front/f/6/f6cdbdf3-f8bd-48a9-8a47-6b0b9d5de0db.jpg?1783913838"
+  },
+  "blackblade reforged": {
+    "name_en": "Blackblade Reforged",
+    "mana_cost": "{2}",
+    "type_line": "Legendary Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +1/+1 for each land you control.\nEquip legendary creature {3}\nEquip {7}",
+    "image_uri": "https://cards.scryfall.io/normal/front/2/4/240448cd-c308-49ae-9e4b-0c35adc59fba.jpg?1783921401"
+  },
+  "dwalin, weaponmaster": {
+    "name_en": "Dwalin, Weaponmaster",
+    "mana_cost": "{1}{R/W}",
+    "type_line": "Legendary Creature — Dwarf Warrior",
+    "power": 2,
+    "toughness": 1,
+    "oracle_text": "First strike\nWhenever Dwalin enters or attacks, put a hone counter on each Equipment you control. (Each hone counter on an Equipment grants +1/+0 to equipped creature.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/9/196d9287-a37d-4b27-a83b-a5489a54f081.jpg?1785496508"
+  },
+  "thorin oakenshield": {
+    "name_en": "Thorin Oakenshield",
+    "mana_cost": "{R}{W}",
+    "type_line": "Legendary Creature — Dwarf Noble",
+    "power": 3,
+    "toughness": 2,
+    "oracle_text": "Trample\nStoried (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, artifacts and creatures you control have ward {1}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/7/c7e18609-d1ed-4829-be11-f2ce2cfcbc49.jpg?1784377040"
+  },
+  "thorin, king of durin's folk": {
+    "name_en": "Thorin, King of Durin's Folk",
+    "mana_cost": "{3}{R}{W}",
+    "type_line": "Legendary Creature — Dwarf Noble",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Whenever Thorin or another Dwarf you control enters, create a Treasure token.\nOther Dwarves you control get +1/+0 for each artifact token you control.",
+    "image_uri": "https://cards.scryfall.io/normal/front/7/7/773813a8-723f-4c26-9e0a-a01b2faada98.jpg?1784377196"
+  },
+  "skullclamp": {
+    "name_en": "Skullclamp",
+    "mana_cost": "{1}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +1/-1.\nWhenever equipped creature dies, draw two cards.\nEquip {1}",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/d/1d8b007b-3169-4ee3-80c7-781fc096fc7a.jpg?1783903215"
+  },
+  "command tower": {
+    "name_en": "Command Tower",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{T}: Add one mana of any color in your commander's color identity.",
+    "image_uri": "https://cards.scryfall.io/normal/front/1/a/1ac6cb62-45da-4e9a-84c6-09e6eacf0664.jpg?1789644465"
+  },
+  "fearless liberator": {
+    "name_en": "Fearless Liberator",
+    "mana_cost": "{1}{R}",
+    "type_line": "Creature — Dwarf Berserker",
+    "power": 2,
+    "toughness": 1,
+    "oracle_text": "Boast — {2}{R}: Create a 2/1 red Dwarf Berserker creature token. (Activate only if this creature attacked this turn and only once each turn.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/2/1/212462b7-e23e-4c87-93aa-9cadefbf1ac8.jpg?1783928231"
+  },
+  "champion's helm": {
+    "name_en": "Champion's Helm",
+    "mana_cost": "{3}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature gets +2/+2.\nAs long as equipped creature is legendary, it has hexproof. (It can't be the target of spells or abilities your opponents control.)\nEquip {1}",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/6/c6548a30-577a-47e7-aa6e-8f6db1f7b78e.jpg?1783915603"
+  },
+  "fíli the pathfinder": {
+    "name_en": "Fíli the Pathfinder",
+    "mana_cost": "{3}{W}",
+    "type_line": "Legendary Creature — Dwarf Scout",
+    "power": 2,
+    "toughness": 2,
+    "oracle_text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, creatures you control get +1/+1.\nWhenever Fíli or another nontoken Dwarf you control enters, create a 2/2 red Dwarf creature token.",
+    "image_uri": "https://cards.scryfall.io/normal/front/b/0/b02142f3-5e55-40dc-a02c-9113fb7d763c.jpg?1785496367"
+  },
+  "sunscorched divide": {
+    "name_en": "Sunscorched Divide",
+    "mana_cost": "",
+    "type_line": "Land",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "{1}, {T}: Add {R}{W}.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/a/eae999f9-9c58-4609-8ade-aca0acf07519.jpg?1783903718"
+  },
+  "swiftfoot boots": {
+    "name_en": "Swiftfoot Boots",
+    "mana_cost": "{2}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "Equipped creature has hexproof and haste. (It can't be the target of spells or abilities your opponents control. It can attack and {T} no matter when it came under your control.)\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+    "image_uri": "https://cards.scryfall.io/normal/front/6/6/6675632d-d74a-4b1e-8539-ac678d5545a5.jpg?1783903212"
+  },
+  "balin, loremaster": {
+    "name_en": "Balin, Loremaster",
+    "mana_cost": "{3}{R}{R}",
+    "type_line": "Legendary Creature — Dwarf Bard",
+    "power": 4,
+    "toughness": 4,
+    "oracle_text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nWhenever Balin or another Dwarf you control enters, you may discard your hand. Draw X cards, where X is the number of cards discarded this way. If you have an enduring story, Balin deals X damage to each opponent.",
+    "image_uri": "https://cards.scryfall.io/normal/front/4/2/42d7ca7b-c983-40fd-ad57-59f6972bb375.jpg?1785496498"
+  },
+  "moogles' valor": {
+    "name_en": "Moogles' Valor",
+    "mana_cost": "{3}{W}{W}",
+    "type_line": "Instant",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "For each creature you control, create a 1/2 white Moogle creature token with lifelink. Then creatures you control gain indestructible until end of turn.",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/a/caa838a7-60a9-4791-af5b-194f7574c4c8.jpg?1783906647"
+  },
+  "dwarven hammer": {
+    "name_en": "Dwarven Hammer",
+    "mana_cost": "{2}{R}",
+    "type_line": "Artifact — Equipment",
+    "power": null,
+    "toughness": null,
+    "oracle_text": "When this Equipment enters, you may pay {2}. If you do, create a 2/1 red Dwarf Berserker creature token, then attach this Equipment to it.\nEquipped creature gets +3/+0 and has trample.\nEquip {3}",
+    "image_uri": "https://cards.scryfall.io/normal/front/c/4/c47f7ea0-3cda-4e62-bd10-32854ed2e260.jpg?1783915654"
+  },
+  "bifur, melodic rider": {
+    "name_en": "Bifur, Melodic Rider",
+    "mana_cost": "{4}{R/W}{R/W}",
+    "type_line": "Legendary Creature — Dwarf Bard",
+    "power": 4,
+    "toughness": 5,
+    "oracle_text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nWhenever Bifur enters or attacks, put a +1/+1 counter on target creature.\nAs long as you have an enduring story, if a triggered ability of a Dwarf you control triggers, that ability triggers an additional time.",
+    "image_uri": "https://cards.scryfall.io/normal/front/e/e/ee88cc80-8fbf-451c-b2b8-09158426c26a.jpg?1784377019"
+  }
+}
