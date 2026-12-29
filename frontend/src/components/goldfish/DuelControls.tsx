@@ -77,9 +77,15 @@ export default function DuelControls({
         <span className="text-xs text-gray-400">
           {t("duel.turnN", { n: turn })} | {phaseLabel}
         </span>
-        <span className="text-xs text-gray-500">
-          {playerLife} vs {opponentLife}
-        </span>
+        <div className="flex items-center gap-2 ml-2">
+          <span className="flex items-center gap-1 bg-green-900/60 px-2 py-0.5 rounded text-sm font-bold text-green-300" data-testid="player-life-badge">
+            {playerLife}
+          </span>
+          <span className="text-gray-500 text-xs font-bold">vs</span>
+          <span className="flex items-center gap-1 bg-red-900/60 px-2 py-0.5 rounded text-sm font-bold text-red-300" data-testid="opponent-life-badge">
+            {opponentLife}
+          </span>
+        </div>
       </div>
 
       {/* Action buttons */}
