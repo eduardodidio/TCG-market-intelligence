@@ -12,9 +12,13 @@ from fastapi import APIRouter, Depends
 from src.api.deps import get_db, require_auth_or_api_key
 from src.api.error_codes import ErrorCode, api_error
 from src.api.schemas.duel import (
+    ActionLogExportSchema,
     AIvsAIRequest,
     AIvsAIResponse,
     AttachRequest,
+    BugReportDetailSchema,
+    BugReportRequest,
+    BugReportSchema,
     CombatStateSchema,
     DeckMetaScoreSchema,
     DeckStatsSchema,
@@ -1449,6 +1453,209 @@ def get_matchup_trend(
             periods=trend.periods,
             win_rates=trend.win_rates,
             game_counts=trend.game_counts,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# F219: Action Log Export + Bug Reporting
+# ---------------------------------------------------------------------------
+
+
+@router.get("/{sid}/action-log", response_model=ApiResponse[ActionLogExportSchema])
+def get_full_action_log(
+    sid: str,
+    user_id: int = Depends(require_auth_or_api_key),
+):
+    """Get the FULL action log for a session (not truncated to 20)."""
+    entry = _get_duel_entry(sid)
+    if entry is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Session not found")
+
+    duel: DuelState = entry["duel"]
+    player_names = entry.get("player_names", ["Player 0", "Player 1"])
+
+    actions = []
+    for rec in duel.game.action_log:
+        actions.append(
+            ActionRecordSchema(
+                action_type=rec.action_type,
+                player=rec.player,
+                card_name=rec.card_name,
+                card_id=rec.card_id,
+                source_zone=rec.source_zone,
+                target_zone=rec.target_zone,
+                details=rec.details,
+                turn=rec.turn,
+                phase=rec.phase,
+            )
+        )
+
+    return success_response(
+        ActionLogExportSchema(
+            session_id=sid,
+            game_type="duel",
+            deck_names=player_names,
+            total_actions=len(actions),
+            actions=actions,
+        )
+    )
+
+
+@router.post("/{sid}/bug-report", response_model=ApiResponse[BugReportSchema])
+def submit_bug_report(
+    sid: str,
+    req: BugReportRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Submit a bug report for a game session. Persists the action log snapshot."""
+    import json
+
+    entry = _get_duel_entry(sid)
+    if entry is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Session not found")
+
+    duel: DuelState = entry["duel"]
+    player_names = entry.get("player_names", ["Player 0", "Player 1"])
+
+    action_log_data = [rec.to_dict() for rec in duel.game.action_log]
+
+    row = repo.save_bug_report(
+        user_id=user_id,
+        session_id=sid,
+        game_type="duel",
+        description=req.description,
+        step_index=req.step_index,
+        step_description=req.step_description,
+        action_log_snapshot=json.dumps(action_log_data),
+        deck_a_name=player_names[0] if len(player_names) > 0 else None,
+        deck_b_name=player_names[1] if len(player_names) > 1 else None,
+    )
+
+    return success_response(
+        BugReportSchema(
+            id=row.id,
+            session_id=row.session_id,
+            game_type=row.game_type,
+            description=row.description,
+            step_index=row.step_index,
+            step_description=row.step_description,
+            deck_a_name=row.deck_a_name,
+            deck_b_name=row.deck_b_name,
+            status=row.status,
+            created_at=row.created_at.isoformat(),
+            action_count=len(action_log_data),
+        )
+    )
+
+
+@router.get("/admin/bug-reports", response_model=ApiResponse[list[BugReportSchema]])
+def list_bug_reports(
+    status: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """List bug reports (admin). Filter by status: open, investigating, resolved, wont_fix."""
+    import json
+
+    rows = repo.get_bug_reports(status=status, limit=limit, offset=offset)
+    result = []
+    for row in rows:
+        log_data = json.loads(row.action_log_snapshot) if row.action_log_snapshot else []
+        result.append(
+            BugReportSchema(
+                id=row.id,
+                session_id=row.session_id,
+                game_type=row.game_type,
+                description=row.description,
+                step_index=row.step_index,
+                step_description=row.step_description,
+                deck_a_name=row.deck_a_name,
+                deck_b_name=row.deck_b_name,
+                status=row.status,
+                created_at=row.created_at.isoformat(),
+                action_count=len(log_data),
+            )
+        )
+    return success_response(result)
+
+
+@router.get("/admin/bug-reports/{report_id}", response_model=ApiResponse[BugReportDetailSchema])
+def get_bug_report_detail(
+    report_id: int,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Get bug report detail including full action log."""
+    import json
+
+    row = repo.get_bug_report_by_id(report_id)
+    if row is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Bug report not found")
+
+    log_data = json.loads(row.action_log_snapshot) if row.action_log_snapshot else []
+
+    return success_response(
+        BugReportDetailSchema(
+            id=row.id,
+            session_id=row.session_id,
+            game_type=row.game_type,
+            description=row.description,
+            step_index=row.step_index,
+            step_description=row.step_description,
+            deck_a_name=row.deck_a_name,
+            deck_b_name=row.deck_b_name,
+            status=row.status,
+            created_at=row.created_at.isoformat(),
+            action_count=len(log_data),
+            action_log=log_data,
+        )
+    )
+
+
+@router.patch(
+    "/admin/bug-reports/{report_id}/status",
+    response_model=ApiResponse[BugReportSchema],
+)
+def update_bug_report_status_endpoint(
+    report_id: int,
+    status: str,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Update bug report status (admin)."""
+    import json
+
+    valid_statuses = {"open", "investigating", "resolved", "wont_fix"}
+    if status not in valid_statuses:
+        raise api_error(
+            400,
+            ErrorCode.VALIDATION_ERROR,
+            f"Invalid status. Must be one of: {', '.join(sorted(valid_statuses))}",
+        )
+
+    row = repo.update_bug_report_status(report_id, status)
+    if row is None:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Bug report not found")
+
+    log_data = json.loads(row.action_log_snapshot) if row.action_log_snapshot else []
+
+    return success_response(
+        BugReportSchema(
+            id=row.id,
+            session_id=row.session_id,
+            game_type=row.game_type,
+            description=row.description,
+            step_index=row.step_index,
+            step_description=row.step_description,
+            deck_a_name=row.deck_a_name,
+            deck_b_name=row.deck_b_name,
+            status=row.status,
+            created_at=row.created_at.isoformat(),
+            action_count=len(log_data),
         )
     )
 

@@ -445,3 +445,59 @@ export async function attachPermanent(
     target_id: targetId,
   });
 }
+
+// --- F219: Action Log Export + Bug Reporting ---
+
+export interface ActionLogExport {
+  session_id: string;
+  game_type: string;
+  deck_names: string[];
+  total_actions: number;
+  actions: ActionRecord[];
+}
+
+export interface BugReport {
+  id: number;
+  session_id: string;
+  game_type: string;
+  description: string;
+  step_index: number | null;
+  step_description: string | null;
+  deck_a_name: string | null;
+  deck_b_name: string | null;
+  status: string;
+  created_at: string;
+  action_count: number;
+}
+
+export interface BugReportDetail extends BugReport {
+  action_log: Record<string, unknown>[];
+}
+
+export async function getFullActionLog(sessionId: string): Promise<ActionLogExport | null> {
+  const res = await apiGet<ActionLogExport>(`${BASE}/${sessionId}/action-log`);
+  return res.data ?? null;
+}
+
+export async function submitBugReport(
+  sessionId: string,
+  description: string,
+  stepIndex?: number,
+  stepDescription?: string,
+) {
+  return apiPost<BugReport>(`${BASE}/${sessionId}/bug-report`, {
+    description,
+    step_index: stepIndex ?? null,
+    step_description: stepDescription ?? null,
+  });
+}
+
+export async function getBugReports(status?: string, limit = 50) {
+  const params: Record<string, string> = { limit: String(limit) };
+  if (status) params.status = status;
+  return apiGet<BugReport[]>(`${BASE}/admin/bug-reports`, params);
+}
+
+export async function getBugReportDetail(reportId: number) {
+  return apiGet<BugReportDetail>(`${BASE}/admin/bug-reports/${reportId}`);
+}

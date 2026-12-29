@@ -702,3 +702,22 @@ class GameResultRow(Base):
     total_turns: Mapped[int] = mapped_column(default=0)
     difficulty: Mapped[str] = mapped_column(String(20), default="basic")
     played_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class GameBugReportRow(Base):
+    __tablename__ = "game_bug_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    session_id: Mapped[str] = mapped_column(String(50), index=True)
+    game_type: Mapped[str] = mapped_column(String(30))  # duel, goldfish, ai_vs_ai
+    description: Mapped[str] = mapped_column(Text)
+    step_index: Mapped[int | None] = mapped_column(nullable=True)  # action_log index
+    step_description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    action_log_snapshot: Mapped[str] = mapped_column(Text)  # JSON action_log
+    game_state_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deck_a_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    deck_b_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # status: open | investigating | resolved | wont_fix
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

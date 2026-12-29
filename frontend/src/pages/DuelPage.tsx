@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useDuel, passPriority } from "../api/duel";
+import { useDuel, passPriority, getFullActionLog, submitBugReport } from "../api/duel";
 import type { AIDecision, CardInstance } from "../api/duel";
+import BugReportModal from "../components/goldfish/BugReportModal";
 import CardToken from "../components/goldfish/CardToken";
 import AnimatedCard, { AnimatePresence } from "../components/goldfish/AnimatedCard";
 import PlaymatZone from "../components/goldfish/PlaymatZone";
@@ -51,6 +52,7 @@ export default function DuelPage() {
   const [showAudit, setShowAudit] = useState(false);
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [aiRunning, setAiRunning] = useState(false);
+  const [showBugReport, setShowBugReport] = useState(false);
 
   const player = state?.players[0];
   const opponent = state?.players[1];
@@ -175,6 +177,48 @@ export default function DuelPage() {
     }
   }, [sessionId, concede, state?.game_over, t]);
 
+  const handleDownloadLog = useCallback(async () => {
+    if (!sessionId) return;
+    const data = await getFullActionLog(sessionId);
+    if (!data) return;
+
+    const lines: string[] = [
+      `=== Game Action Log ===`,
+      `Session: ${data.session_id}`,
+      `Decks: ${data.deck_names.join(" vs ")}`,
+      `Total Actions: ${data.total_actions}`,
+      ``,
+    ];
+
+    let currentTurn = 0;
+    for (const action of data.actions) {
+      if (action.turn !== currentTurn) {
+        currentTurn = action.turn;
+        lines.push(`--- Turn ${currentTurn} ---`);
+      }
+      const cardInfo = action.card_name ? ` [${action.card_name}]` : "";
+      const details = action.details ? ` — ${action.details}` : "";
+      lines.push(`  P${action.player} ${action.phase} | ${action.action_type}${cardInfo}${details}`);
+    }
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `game-log-${sessionId.slice(0, 8)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [sessionId]);
+
+  const handleBugReportSubmit = useCallback(
+    async (description: string, stepIndex?: number, stepDescription?: string) => {
+      if (!sessionId) return false;
+      const res = await submitBugReport(sessionId, description, stepIndex, stepDescription);
+      return !!(res.data);
+    },
+    [sessionId],
+  );
+
   // ---- Deck selector flow ----
   if (selectorStep === "pick-yours") {
     return (
@@ -271,6 +315,22 @@ export default function DuelPage() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleDownloadLog}
+            className="px-2 py-1 text-xs rounded bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700"
+            title={t("duel.downloadLog", "Download game log")}
+            data-testid="download-log"
+          >
+            &#8681; Log
+          </button>
+          <button
+            onClick={() => setShowBugReport(true)}
+            className="px-2 py-1 text-xs rounded bg-gray-800 text-red-400 hover:text-red-300 hover:bg-gray-700"
+            title={t("duel.reportBug", "Report a bug")}
+            data-testid="report-bug"
+          >
+            &#9888; Bug
+          </button>
           <button
             onClick={() => setShowAudit(!showAudit)}
             className={`px-2 py-1 text-xs rounded ${
@@ -538,6 +598,15 @@ export default function DuelPage() {
         hasCombat={state.combat !== null && !state.combat.damage_dealt}
         aiRunning={aiRunning}
       />
+
+      {/* Bug Report Modal */}
+      {showBugReport && (
+        <BugReportModal
+          actions={state.action_log}
+          onSubmit={handleBugReportSubmit}
+          onClose={() => setShowBugReport(false)}
+        />
+      )}
     </div>
   );
 }

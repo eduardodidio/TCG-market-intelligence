@@ -71,11 +71,7 @@ const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
   { to: "/alerts", labelKey: "nav.alerts", requiresAuth: true, icon: ICONS.bell },
   { to: "/decks", labelKey: "nav.myDecks", requiresAuth: true, icon: ICONS.rectStack },
   { to: "/decks/ranking", labelKey: "nav.topDecks", requiresAuth: true, icon: ICONS.star },
-  { to: "/duel", labelKey: "nav.duel", requiresAuth: true, icon: ICONS.swords },
-  { to: "/arena", labelKey: "nav.arena", requiresAuth: true, icon: ICONS.trophy },
-  { to: "/multiplayer", labelKey: "nav.multiplayer", requiresAuth: true, icon: ICONS.userGroup },
-  { to: "/goldfish/leaderboard", labelKey: "nav.leaderboard", requiresAuth: true, icon: ICONS.chartBar },
-  { to: "/matchups", labelKey: "nav.matchups", requiresAuth: true, icon: ICONS.squares2x2 },
+  { to: "/goldfish/hub", labelKey: "nav.goldfish", requiresAuth: true, icon: ICONS.beaker },
   { to: "/settings", labelKey: "nav.settings", requiresAuth: true, icon: ICONS.cog },
   { to: "/admin", labelKey: "nav.admin", requiresAuth: true, requiresAdmin: true, icon: ICONS.shield },
 ];

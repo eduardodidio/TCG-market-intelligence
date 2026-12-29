@@ -768,8 +768,11 @@ def seed_users(db):
 
     password = os.environ.get("TCG_SEED_PASSWORD")
     if not password:
-        click.echo("Error: TCG_SEED_PASSWORD env var is required.", err=True)
-        raise SystemExit(1)
+        click.echo(
+            "Warning: TCG_SEED_PASSWORD env var is not set. " "Skipping user seeding.",
+            err=True,
+        )
+        return
 
     SEED_USERS = [
         {

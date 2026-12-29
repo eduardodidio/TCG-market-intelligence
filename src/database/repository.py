@@ -23,6 +23,7 @@ from src.database.models import (
     ErrorLogRow,
     EvaluationEntryRow,
     ExchangeRateRow,
+    GameBugReportRow,  # noqa: F401 (needed for create_all)
     GameResultRow,
     LegalityHistoryRow,
     LigaCardUrlRow,  # noqa: F401 (needed for create_all, table kept for data compat)
@@ -65,7 +66,8 @@ class Repository:
                     "pool_size": 5,
                     "max_overflow": 10,
                     "pool_pre_ping": True,
-                    "connect_args": {"connect_timeout": 30},
+                    "pool_recycle": 240,  # recycle connections before Neon 5min idle timeout
+                    "connect_args": {"connect_timeout": 10},
                 }
             )
         self.engine = create_engine(db_url, **kwargs)
@@ -5482,6 +5484,56 @@ class Repository:
             for r in rows:
                 session.expunge(r)
             return rows
+
+    # ------------------------------------------------------------------
+    # F219: Bug reports
+    # ------------------------------------------------------------------
+
+    def save_bug_report(self, **kwargs) -> GameBugReportRow:
+        """Save a game bug report."""
+        with Session(self.engine) as session:
+            row = GameBugReportRow(**kwargs)
+            session.add(row)
+            session.commit()
+            session.refresh(row)
+            session.expunge(row)
+            return row
+
+    def get_bug_reports(
+        self,
+        status: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[GameBugReportRow]:
+        """List bug reports, optionally filtered by status."""
+        with Session(self.engine) as session:
+            stmt = select(GameBugReportRow).order_by(GameBugReportRow.created_at.desc())
+            if status:
+                stmt = stmt.where(GameBugReportRow.status == status)
+            stmt = stmt.offset(offset).limit(limit)
+            rows = list(session.execute(stmt).scalars().all())
+            for r in rows:
+                session.expunge(r)
+            return rows
+
+    def get_bug_report_by_id(self, report_id: int) -> GameBugReportRow | None:
+        """Get a single bug report by ID."""
+        with Session(self.engine) as session:
+            row = session.get(GameBugReportRow, report_id)
+            if row:
+                session.expunge(row)
+            return row
+
+    def update_bug_report_status(self, report_id: int, status: str) -> GameBugReportRow | None:
+        """Update bug report status."""
+        with Session(self.engine) as session:
+            row = session.get(GameBugReportRow, report_id)
+            if row:
+                row.status = status
+                session.commit()
+                session.refresh(row)
+                session.expunge(row)
+            return row
 
     def get_deck_win_rates(self, user_id: int) -> list[dict]:
         """Get win/loss/rate per deck for a user.

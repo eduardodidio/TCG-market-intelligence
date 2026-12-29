@@ -354,3 +354,40 @@ class WinRateTrendSchema(BaseModel):
 
 class MetaReportResponse(BaseModel):
     meta_scores: list[DeckMetaScoreSchema] = []
+
+
+# ---------------------------------------------------------------------------
+# F219: Action Log Export + Bug Reporting
+# ---------------------------------------------------------------------------
+
+
+class ActionLogExportSchema(BaseModel):
+    session_id: str
+    game_type: str
+    deck_names: list[str] = []
+    total_actions: int
+    actions: list[ActionRecordSchema] = []
+
+
+class BugReportRequest(BaseModel):
+    description: str = Field(..., min_length=10, max_length=2000)
+    step_index: int | None = None
+    step_description: str | None = Field(default=None, max_length=500)
+
+
+class BugReportSchema(BaseModel):
+    id: int
+    session_id: str
+    game_type: str
+    description: str
+    step_index: int | None = None
+    step_description: str | None = None
+    deck_a_name: str | None = None
+    deck_b_name: str | None = None
+    status: str
+    created_at: str
+    action_count: int = 0
+
+
+class BugReportDetailSchema(BugReportSchema):
+    action_log: list[dict] = []
