@@ -109,6 +109,7 @@ const NewsPage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
 );
+const GoldFishHubPage = lazy(() => import("./pages/GoldFishHubPage"));
 const GoldFishPage = lazy(() => import("./pages/GoldFishPage"));
 const DuelPage = lazy(() => import("./pages/DuelPage"));
 const SimStatsPage = lazy(() => import("./pages/SimStatsPage"));
@@ -117,6 +118,7 @@ const ArenaPage = lazy(() => import("./pages/ArenaPage"));
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
 const MatchupMatrixPage = lazy(() => import("./pages/MatchupMatrixPage"));
 const MultiplayerPage = lazy(() => import("./pages/MultiplayerPage"));
+const BugReportsPage = lazy(() => import("./pages/BugReportsPage"));
 
 /**
  * Syncs user's preferred_language from their profile to the LanguageContext
@@ -347,6 +349,16 @@ export default function App() {
                 }
               />
               <Route
+                path="/goldfish/hub"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <GoldFishHubPage />
+                  </Suspense>
+                }
+              />
+              <Route
                 path="/goldfish"
                 element={
                   <Suspense
@@ -542,6 +554,18 @@ export default function App() {
                   >
                     <AdminRoute>
                       <AdminPanel />
+                    </AdminRoute>
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/admin/bug-reports"
+                element={
+                  <Suspense
+                    fallback={<LoadingSpinner message="Loading page..." />}
+                  >
+                    <AdminRoute>
+                      <BugReportsPage />
                     </AdminRoute>
                   </Suspense>
                 }
