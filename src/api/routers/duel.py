@@ -961,18 +961,38 @@ def run_ai_vs_ai_stream(
         return f"data: {json.dumps(payload)}\n\n"
 
     def event_stream():
+        import time as _time
+
         duel = initialize_duel(cards_a, cards_b, commander_a, commander_b)
         ai = AIPlayer(difficulty=req.difficulty)
         player_names = [name_a, name_b]
         max_half_turns = req.max_turns * 2
+
+        DELAY = 0.6  # seconds between events for "slow" feel
 
         yield _sse(
             {
                 "type": "start",
                 "deck_names": player_names,
                 "max_turns": req.max_turns,
+                "difficulty": req.difficulty,
             }
         )
+        _time.sleep(DELAY)
+
+        # Emit opening hands
+        for idx in range(2):
+            hand = duel.game.players[idx].hand
+            hand_names = [c.name for c in hand]
+            yield _sse(
+                {
+                    "type": "hand",
+                    "player": player_names[idx],
+                    "cards": hand_names,
+                    "count": len(hand_names),
+                }
+            )
+        _time.sleep(DELAY)
 
         for _half_turn in range(max_half_turns):
             if duel.game_over:
@@ -982,9 +1002,22 @@ def run_ai_vs_ai_stream(
             current_turn = duel.game.turn
             active_name = player_names[active_idx]
 
+            # Turn start marker
+            yield _sse(
+                {
+                    "type": "turn_start",
+                    "turn": current_turn,
+                    "player": active_name,
+                    "hand_size": len(duel.game.players[active_idx].hand),
+                    "board_size": len(duel.game.players[active_idx].battlefield),
+                    "library_size": len(duel.game.players[active_idx].library),
+                }
+            )
+            _time.sleep(DELAY * 0.5)
+
             decisions = ai.execute_duel_turn(duel.game, active_idx)
 
-            # Stream each decision
+            # Stream each decision one by one
             for d in decisions:
                 if d.action in ("play_land", "cast"):
                     yield _sse(
@@ -997,6 +1030,7 @@ def run_ai_vs_ai_stream(
                             "reasoning": d.reasoning,
                         }
                     )
+                    _time.sleep(DELAY)
 
             # Combat
             attack_ids = [d.card_id for d in decisions if d.action == "attack" and d.card_id]
@@ -1012,7 +1046,15 @@ def run_ai_vs_ai_stream(
                         None,
                     )
                     if card:
-                        attackers_info.append(f"{card.name} ({card.power}/{card.toughness})")
+                        kw = sorted(card.keywords) if card.keywords else []
+                        attackers_info.append(
+                            {
+                                "name": card.name,
+                                "power": card.power,
+                                "toughness": card.toughness,
+                                "keywords": kw,
+                            }
+                        )
 
                 yield _sse(
                     {
@@ -1022,31 +1064,89 @@ def run_ai_vs_ai_stream(
                         "attackers": attackers_info,
                     }
                 )
+                _time.sleep(DELAY)
 
                 try:
                     declare_attackers(duel, attack_ids)
                     defending_idx = 1 - active_idx
+                    defending_name = player_names[defending_idx]
                     blocker_assignments = ai.plan_blocks(duel.game, defending_idx, attack_ids)
+
+                    # Emit blocker info
                     if blocker_assignments:
+                        blockers_info = []
+                        for atk_id, blk_ids in blocker_assignments.items():
+                            atk_card = next(
+                                (
+                                    c
+                                    for c in duel.game.players[active_idx].battlefield
+                                    if c.instance_id == atk_id
+                                ),
+                                None,
+                            )
+                            blk_names = []
+                            for bid in blk_ids:
+                                blk = next(
+                                    (
+                                        c
+                                        for c in duel.game.players[defending_idx].battlefield
+                                        if c.instance_id == bid
+                                    ),
+                                    None,
+                                )
+                                if blk:
+                                    blk_names.append(f"{blk.name} ({blk.power}/{blk.toughness})")
+                            if atk_card and blk_names:
+                                atk_label = (
+                                    f"{atk_card.name}" f" ({atk_card.power}/{atk_card.toughness})"
+                                )
+                                blockers_info.append(
+                                    {
+                                        "attacker": atk_label,
+                                        "blockers": blk_names,
+                                    }
+                                )
+
+                        if blockers_info:
+                            yield _sse(
+                                {
+                                    "type": "blocks",
+                                    "turn": current_turn,
+                                    "player": defending_name,
+                                    "assignments": blockers_info,
+                                }
+                            )
+                            _time.sleep(DELAY)
+
                         try:
                             declare_blockers(duel, blocker_assignments)
                         except ValueError:
                             pass
-                    resolve_combat(duel)
 
-                    # Stream life totals after combat
-                    life_a = duel.game.players[0].life
-                    life_b = duel.game.players[1].life
-                    yield _sse(
-                        {
-                            "type": "life_update",
-                            "turn": current_turn,
-                            "life": {
-                                player_names[0]: life_a,
-                                player_names[1]: life_b,
-                            },
-                        }
-                    )
+                    # Life before combat
+                    life_before = [p.life for p in duel.game.players]
+                    resolve_combat(duel)
+                    life_after = [p.life for p in duel.game.players]
+
+                    # Only emit life_update if life actually changed
+                    if life_before != life_after:
+                        dmg_a = life_before[0] - life_after[0]
+                        dmg_b = life_before[1] - life_after[1]
+                        yield _sse(
+                            {
+                                "type": "life_update",
+                                "turn": current_turn,
+                                "life": {
+                                    player_names[0]: life_after[0],
+                                    player_names[1]: life_after[1],
+                                },
+                                "damage": {
+                                    player_names[0]: dmg_a,
+                                    player_names[1]: dmg_b,
+                                },
+                            }
+                        )
+                        _time.sleep(DELAY)
                 except ValueError:
                     pass
 
@@ -1074,6 +1174,7 @@ def run_ai_vs_ai_stream(
                 "winner_idx": winner_idx,
                 "turns": duel.game.turn,
                 "final_life": final_life,
+                "kill_method": "combat_damage",
             }
         )
 

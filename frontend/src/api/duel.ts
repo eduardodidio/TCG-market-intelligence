@@ -448,21 +448,50 @@ export async function attachPermanent(
 
 // --- F221: Streaming AI vs AI ---
 
+export interface StreamAttackerInfo {
+  name: string;
+  power: number;
+  toughness: number;
+  keywords?: string[];
+}
+
+export interface StreamBlockAssignment {
+  attacker: string;
+  blockers: string[];
+}
+
 export interface StreamEvent {
-  type: "start" | "action" | "combat" | "life_update" | "end";
+  type:
+    | "start"
+    | "hand"
+    | "turn_start"
+    | "action"
+    | "combat"
+    | "blocks"
+    | "life_update"
+    | "end";
   turn?: number;
   player?: string;
   action?: string;
   card?: string;
   reasoning?: string;
-  attackers?: string[];
+  attackers?: StreamAttackerInfo[];
+  assignments?: StreamBlockAssignment[];
   life?: Record<string, number>;
+  damage?: Record<string, number>;
   deck_names?: string[];
   max_turns?: number;
+  difficulty?: string;
   winner?: string;
   winner_idx?: number;
   turns?: number;
   final_life?: number[];
+  kill_method?: string;
+  cards?: string[];
+  count?: number;
+  hand_size?: number;
+  board_size?: number;
+  library_size?: number;
 }
 
 // --- F219: Action Log Export + Bug Reporting ---
