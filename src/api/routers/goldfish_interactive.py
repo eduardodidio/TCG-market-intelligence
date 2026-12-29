@@ -31,23 +31,32 @@ router = APIRouter(prefix="/goldfish-live", tags=["goldfish-interactive"])
 def _enrich_cards_from_db(repo: Repository, cards: list[dict]) -> list[dict]:
     """Enrich parsed card dicts with DB data (type_line, mana_cost, image_uri, etc)."""
     from sqlalchemy import select
+    from sqlalchemy.orm import Session
 
     from src.database.models import CardRow
+
+    names = [c.get("name_en", "") for c in cards if c.get("name_en")]
+    card_map: dict[str, CardRow] = {}
+    if names:
+        with Session(repo.engine) as session:
+            rows = (
+                session.execute(select(CardRow).where(CardRow.name_en.in_(names))).scalars().all()
+            )
+            for row in rows:
+                card_map[row.name_en] = row
 
     enriched = []
     for card in cards:
         name = card.get("name_en", "")
         entry = dict(card)
-        if name:
-            # Look up card by exact name in DB
-            stmt = select(CardRow).where(CardRow.name_en == name).limit(1)
-            db_card = repo.session.execute(stmt).scalar_one_or_none()
-            if db_card:
-                entry["type_line"] = entry.get("type_line") or db_card.type_line
-                entry["mana_cost"] = entry.get("mana_cost") or db_card.mana_cost
-                entry["image_uri"] = entry.get("image_uri") or db_card.image_uri
-                entry["power"] = entry.get("power") or getattr(db_card, "power", None)
-                entry["toughness"] = entry.get("toughness") or getattr(db_card, "toughness", None)
+        db_card = card_map.get(name)
+        if db_card:
+            entry["type_line"] = entry.get("type_line") or db_card.type_line
+            entry["mana_cost"] = entry.get("mana_cost") or db_card.mana_cost
+            entry["image_uri"] = entry.get("image_uri") or db_card.image_uri
+            entry["power"] = entry.get("power") or getattr(db_card, "power", None)
+            entry["toughness"] = entry.get("toughness") or getattr(db_card, "toughness", None)
+            entry["oracle_text"] = entry.get("oracle_text") or getattr(db_card, "oracle_text", None)
         enriched.append(entry)
     return enriched
 
@@ -70,8 +79,13 @@ def start_goldfish(
             return api_error(ErrorCode.RESOURCE_NOT_FOUND, "Deck not found")
         deck_name = deck.name
         deck_cards = repo.get_deck_cards(req.deck_id)
+
+        # Batch load all card data in one query (avoid N+1)
+        card_ids = [dc.card_id for dc in deck_cards if dc.card_id]
+        card_map = repo.get_cards_by_ids(card_ids) if card_ids else {}
+
         for dc in deck_cards:
-            card_row = repo.get_card_by_id(dc.card_id) if dc.card_id else None
+            card_row = card_map.get(dc.card_id) if dc.card_id else None
             entry = {
                 "name_en": dc.name_en,
                 "quantity": dc.quantity,
@@ -84,6 +98,7 @@ def start_goldfish(
                 entry["image_uri"] = getattr(card_row, "image_uri", None)
                 entry["power"] = getattr(card_row, "power", None)
                 entry["toughness"] = getattr(card_row, "toughness", None)
+                entry["oracle_text"] = getattr(card_row, "oracle_text", None)
                 # Auto-detect commander from type_line
                 tl = getattr(card_row, "type_line", "") or ""
                 if "Legendary" in tl and ("Creature" in tl or "Planeswalker" in tl):

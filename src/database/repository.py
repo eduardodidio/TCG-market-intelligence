@@ -716,6 +716,14 @@ class Repository:
                 select(CardRow).where(CardRow.id == card_id)
             ).scalar_one_or_none()
 
+    def get_cards_by_ids(self, card_ids: list[int]) -> dict[int, CardRow]:
+        """Get multiple cards by their IDs in a single query. Returns {id: CardRow}."""
+        if not card_ids:
+            return {}
+        with Session(self.engine) as session:
+            rows = session.execute(select(CardRow).where(CardRow.id.in_(card_ids))).scalars().all()
+            return {row.id: row for row in rows}
+
     def get_source_cards_for_card(self, card_id: int) -> list[SourceCardRow]:
         """Get all source cards linked to a canonical card."""
         with Session(self.engine) as session:

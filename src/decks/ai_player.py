@@ -55,7 +55,12 @@ def _card_cmc(card: CardInstance) -> int:
 
 
 def _is_creature(card: CardInstance) -> bool:
-    return bool(card.type_line and re.search(r"\bCreature\b", card.type_line, re.IGNORECASE))
+    if card.type_line and re.search(r"\bCreature\b", card.type_line, re.IGNORECASE):
+        return True
+    # Fallback: if no type_line but has power/toughness, treat as creature
+    if card.power is not None and card.toughness is not None:
+        return True
+    return False
 
 
 def _is_instant(card: CardInstance) -> bool:

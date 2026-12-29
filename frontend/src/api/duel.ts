@@ -446,6 +446,25 @@ export async function attachPermanent(
   });
 }
 
+// --- F221: Streaming AI vs AI ---
+
+export interface StreamEvent {
+  type: "start" | "action" | "combat" | "life_update" | "end";
+  turn?: number;
+  player?: string;
+  action?: string;
+  card?: string;
+  reasoning?: string;
+  attackers?: string[];
+  life?: Record<string, number>;
+  deck_names?: string[];
+  max_turns?: number;
+  winner?: string;
+  winner_idx?: number;
+  turns?: number;
+  final_life?: number[];
+}
+
 // --- F219: Action Log Export + Bug Reporting ---
 
 export interface ActionLogExport {

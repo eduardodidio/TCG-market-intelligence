@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { useArena } from "../api/arena";
 import type { AIvsAIResult, TournamentResult } from "../api/arena";
+import type { StreamEvent } from "../api/duel";
 import DeckSelector from "../components/goldfish/DeckSelector";
 import PlayByPlayLog from "../components/goldfish/PlayByPlayLog";
 import TournamentResults from "../components/goldfish/TournamentResults";
@@ -22,6 +23,7 @@ export default function ArenaPage() {
 
   // Quick Duel state
   const [showDuelSelector, setShowDuelSelector] = useState(false);
+  const [duelMode, setDuelMode] = useState<"instant" | "stream">("instant");
   const [duelResult, setDuelResult] = useState<AIvsAIResult | null>(null);
   const [showPlayByPlay, setShowPlayByPlay] = useState(false);
 
@@ -30,6 +32,10 @@ export default function ArenaPage() {
   const [gamesPerMatchup, setGamesPerMatchup] = useState(5);
   const [tournamentResult, setTournamentResult] =
     useState<TournamentResult | null>(null);
+
+  // Streaming duel state (F221)
+  const [streamLog, setStreamLog] = useState<StreamEvent[]>([]);
+  const [streaming, setStreaming] = useState(false);
 
   // ---------------------------------------------------------------------------
   // Quick Duel handlers
@@ -44,6 +50,62 @@ export default function ArenaPage() {
       setShowPlayByPlay(false);
     }
   };
+
+  // ---------------------------------------------------------------------------
+  // Streaming duel handler (F221)
+  // ---------------------------------------------------------------------------
+
+  const handleStreamDuel = useCallback(async (deckIds: number[]) => {
+    setShowDuelSelector(false);
+    if (deckIds.length < 2) return;
+    setStreaming(true);
+    setStreamLog([]);
+    setDuelResult(null);
+
+    const token = localStorage.getItem("auth_token");
+    const resp = await fetch("/api/v1/duel/ai-vs-ai/stream", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        deck_id_a: deckIds[0],
+        deck_id_b: deckIds[1],
+        max_turns: 30,
+        difficulty: "basic",
+      }),
+    });
+
+    const reader = resp.body?.getReader();
+    const decoder = new TextDecoder();
+    if (!reader) {
+      setStreaming(false);
+      return;
+    }
+
+    let buffer = "";
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        const match = line.match(/^data: (.+)$/);
+        if (match) {
+          try {
+            const event = JSON.parse(match[1]) as StreamEvent;
+            setStreamLog((prev) => [...prev, event]);
+          } catch {
+            /* ignore parse errors */
+          }
+        }
+      }
+    }
+    setStreaming(false);
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Tournament handlers
@@ -82,12 +144,20 @@ export default function ArenaPage() {
       {/* Start button */}
       <div className="flex items-center gap-4">
         <button
-          onClick={() => setShowDuelSelector(true)}
-          disabled={loading}
+          onClick={() => { setDuelMode("instant"); setShowDuelSelector(true); }}
+          disabled={loading || streaming}
           className="px-6 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-30 text-white rounded-lg font-medium transition-colors"
           data-testid="start-duel-btn"
         >
           {t("arena.startDuel")}
+        </button>
+        <button
+          onClick={() => { setDuelMode("stream"); setShowDuelSelector(true); }}
+          disabled={loading || streaming}
+          className="px-6 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-30 text-white rounded-lg font-medium transition-colors"
+          data-testid="stream-duel-btn"
+        >
+          {streaming ? t("arena.streaming", "Streaming...") : t("arena.streamDuel", "Stream Duel")}
         </button>
         {duelResult && (
           <button
@@ -224,13 +294,68 @@ export default function ArenaPage() {
         </div>
       )}
 
+      {/* Stream log (F221) */}
+      {streamLog.length > 0 && (
+        <div
+          className="mt-4 bg-gray-900 border border-gray-700 rounded-lg p-4 max-h-96 overflow-y-auto"
+          data-testid="stream-log"
+        >
+          <h3 className="text-sm font-bold text-amber-400 mb-2">
+            {t("arena.playByPlayStream", "Play-by-Play")}
+          </h3>
+          {streamLog.map((evt, i) => (
+            <div key={i} className="text-xs text-gray-300 mb-1">
+              {evt.type === "start" && (
+                <span className="text-white font-bold">
+                  {evt.deck_names?.join(" vs ")} — Game Start!
+                </span>
+              )}
+              {evt.type === "action" && (
+                <span>
+                  <span className="text-amber-400">T{evt.turn}</span>{" "}
+                  <span className="text-cyan-400">{evt.player}</span>{" "}
+                  {evt.action === "play_land" ? "[Land]" : "[Cast]"}{" "}
+                  <span className="text-white">{evt.card}</span>
+                </span>
+              )}
+              {evt.type === "combat" && (
+                <span className="text-red-400">
+                  [Combat] T{evt.turn} {evt.player} attacks with{" "}
+                  {evt.attackers?.join(", ")}
+                </span>
+              )}
+              {evt.type === "life_update" && (
+                <span className="text-green-400">
+                  [Life]{" "}
+                  {evt.life &&
+                    Object.entries(evt.life)
+                      .map(([n, l]) => `${n}: ${l}`)
+                      .join(" | ")}
+                </span>
+              )}
+              {evt.type === "end" && (
+                <span className="text-yellow-400 font-bold">
+                  [Winner] {evt.winner} wins in {evt.turns} turns! Final life:{" "}
+                  {evt.final_life?.join(" / ")}
+                </span>
+              )}
+            </div>
+          ))}
+          {streaming && (
+            <div className="text-gray-500 text-xs animate-pulse mt-2">
+              {t("arena.gameInProgress", "Game in progress...")}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Deck selector modal */}
       {showDuelSelector && (
         <div className="max-h-[80vh] overflow-y-auto sm:max-h-none sm:overflow-visible" data-testid="deck-selector-wrapper">
           <DeckSelector
             mode="dual"
             onSelect={() => {}}
-            onSelectMultiple={handleDuelDecksSelected}
+            onSelectMultiple={duelMode === "stream" ? handleStreamDuel : handleDuelDecksSelected}
             onImportText={() => {}}
             onClose={() => setShowDuelSelector(false)}
           />

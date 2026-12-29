@@ -918,6 +918,177 @@ def ai_vs_ai(
 
 
 # ---------------------------------------------------------------------------
+# SSE Streaming AI vs AI endpoint (F221)
+# ---------------------------------------------------------------------------
+
+
+@router.post("/ai-vs-ai/stream")
+def run_ai_vs_ai_stream(
+    req: AIvsAIRequest,
+    user_id: int = Depends(require_auth_or_api_key),
+    repo: Repository = Depends(get_db),
+):
+    """Run AI vs AI duel with SSE streaming of play-by-play."""
+    import json
+
+    from starlette.responses import StreamingResponse
+
+    from src.decks.ai_player import AIPlayer
+    from src.decks.duel_engine import (
+        advance_turn,
+        check_win_condition,
+        declare_attackers,
+        declare_blockers,
+        initialize_duel,
+        resolve_combat,
+    )
+
+    # Load decks
+    cards_a = _load_deck_cards(repo, req.deck_id_a)
+    cards_b = _load_deck_cards(repo, req.deck_id_b)
+    if not cards_a or not cards_b:
+        raise api_error(404, ErrorCode.RESOURCE_NOT_FOUND, "Deck not found or empty")
+
+    commander_a = _detect_commander(cards_a)
+    commander_b = _detect_commander(cards_b)
+
+    deck_a_row = repo.get_deck(req.deck_id_a)
+    deck_b_row = repo.get_deck(req.deck_id_b)
+    name_a = deck_a_row.name if deck_a_row else "Deck A"
+    name_b = deck_b_row.name if deck_b_row else "Deck B"
+
+    def _sse(payload: dict) -> str:
+        return f"data: {json.dumps(payload)}\n\n"
+
+    def event_stream():
+        duel = initialize_duel(cards_a, cards_b, commander_a, commander_b)
+        ai = AIPlayer(difficulty=req.difficulty)
+        player_names = [name_a, name_b]
+        max_half_turns = req.max_turns * 2
+
+        yield _sse(
+            {
+                "type": "start",
+                "deck_names": player_names,
+                "max_turns": req.max_turns,
+            }
+        )
+
+        for _half_turn in range(max_half_turns):
+            if duel.game_over:
+                break
+
+            active_idx = duel.game.active_player
+            current_turn = duel.game.turn
+            active_name = player_names[active_idx]
+
+            decisions = ai.execute_duel_turn(duel.game, active_idx)
+
+            # Stream each decision
+            for d in decisions:
+                if d.action in ("play_land", "cast"):
+                    yield _sse(
+                        {
+                            "type": "action",
+                            "turn": current_turn,
+                            "player": active_name,
+                            "action": d.action,
+                            "card": d.card_name,
+                            "reasoning": d.reasoning,
+                        }
+                    )
+
+            # Combat
+            attack_ids = [d.card_id for d in decisions if d.action == "attack" and d.card_id]
+            if attack_ids and not duel.game_over:
+                attackers_info = []
+                for aid in attack_ids:
+                    card = next(
+                        (
+                            c
+                            for c in duel.game.players[active_idx].battlefield
+                            if c.instance_id == aid
+                        ),
+                        None,
+                    )
+                    if card:
+                        attackers_info.append(f"{card.name} ({card.power}/{card.toughness})")
+
+                yield _sse(
+                    {
+                        "type": "combat",
+                        "turn": current_turn,
+                        "player": active_name,
+                        "attackers": attackers_info,
+                    }
+                )
+
+                try:
+                    declare_attackers(duel, attack_ids)
+                    defending_idx = 1 - active_idx
+                    blocker_assignments = ai.plan_blocks(duel.game, defending_idx, attack_ids)
+                    if blocker_assignments:
+                        try:
+                            declare_blockers(duel, blocker_assignments)
+                        except ValueError:
+                            pass
+                    resolve_combat(duel)
+
+                    # Stream life totals after combat
+                    life_a = duel.game.players[0].life
+                    life_b = duel.game.players[1].life
+                    yield _sse(
+                        {
+                            "type": "life_update",
+                            "turn": current_turn,
+                            "life": {
+                                player_names[0]: life_a,
+                                player_names[1]: life_b,
+                            },
+                        }
+                    )
+                except ValueError:
+                    pass
+
+            check_win_condition(duel)
+            if duel.game_over:
+                break
+
+            active_player = duel.game.players[active_idx]
+            if not active_player.library and not active_player.hand:
+                duel.game_over = True
+                duel.winner = 1 - active_idx
+                break
+
+            advance_turn(duel)
+
+        # Final result
+        winner_idx = duel.winner if duel.winner is not None else 0
+        winner_name = player_names[winner_idx]
+        final_life = [p.life for p in duel.game.players]
+
+        yield _sse(
+            {
+                "type": "end",
+                "winner": winner_name,
+                "winner_idx": winner_idx,
+                "turns": duel.game.turn,
+                "final_life": final_life,
+            }
+        )
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
 # Tournament endpoint (T07)
 # ---------------------------------------------------------------------------
 
@@ -1666,17 +1837,22 @@ def update_bug_report_status_endpoint(
 
 
 def _load_deck_cards(repo: Repository, deck_id: int) -> list[dict]:
-    """Load deck cards from DB and enrich with card data."""
+    """Load deck cards from DB and enrich with card data (batch query)."""
     deck_cards = repo.get_deck_cards(deck_id)
+
+    # Batch load all card data in one query (avoid N+1)
+    card_ids = [dc.card_id for dc in deck_cards if dc.card_id]
+    card_map = repo.get_cards_by_ids(card_ids) if card_ids else {}
+
     cards: list[dict] = []
     for dc in deck_cards:
-        card_row = repo.get_card_by_id(dc.card_id) if dc.card_id else None
         entry: dict[str, Any] = {
             "name_en": dc.name_en,
             "quantity": dc.quantity,
             "set_code": dc.set_code,
             "collector_number": dc.collector_number,
         }
+        card_row = card_map.get(dc.card_id) if dc.card_id else None
         if card_row:
             entry["type_line"] = getattr(card_row, "type_line", None)
             entry["mana_cost"] = getattr(card_row, "mana_cost", None)
@@ -1689,29 +1865,35 @@ def _load_deck_cards(repo: Repository, deck_id: int) -> list[dict]:
 
 
 def _enrich_cards(repo: Repository, cards: list[dict]) -> list[dict]:
-    """Enrich parsed card dicts with DB data."""
+    """Enrich parsed card dicts with DB data (batch query)."""
     from sqlalchemy import select
     from sqlalchemy.orm import Session
 
     from src.database.models import CardRow
 
+    names = [c.get("name_en", "") for c in cards if c.get("name_en")]
+    card_map: dict[str, CardRow] = {}
+    if names:
+        with Session(repo.engine) as session:
+            rows = (
+                session.execute(select(CardRow).where(CardRow.name_en.in_(names))).scalars().all()
+            )
+            for row in rows:
+                card_map[row.name_en] = row
+
     enriched = []
-    with Session(repo.engine) as session:
-        for card in cards:
-            name = card.get("name_en", "")
-            entry = dict(card)
-            if name:
-                stmt = select(CardRow).where(CardRow.name_en == name).limit(1)
-                db_card = session.execute(stmt).scalar_one_or_none()
-                if db_card:
-                    entry["type_line"] = entry.get("type_line") or db_card.type_line
-                    entry["mana_cost"] = entry.get("mana_cost") or db_card.mana_cost
-                    entry["image_uri"] = entry.get("image_uri") or db_card.image_uri
-                    entry["power"] = entry.get("power") or getattr(db_card, "power", None)
-                    entry["toughness"] = entry.get("toughness") or getattr(
-                        db_card, "toughness", None
-                    )
-            enriched.append(entry)
+    for card in cards:
+        name = card.get("name_en", "")
+        entry = dict(card)
+        db_card = card_map.get(name)
+        if db_card:
+            entry["type_line"] = entry.get("type_line") or db_card.type_line
+            entry["mana_cost"] = entry.get("mana_cost") or db_card.mana_cost
+            entry["image_uri"] = entry.get("image_uri") or db_card.image_uri
+            entry["power"] = entry.get("power") or getattr(db_card, "power", None)
+            entry["toughness"] = entry.get("toughness") or getattr(db_card, "toughness", None)
+            entry["oracle_text"] = entry.get("oracle_text") or getattr(db_card, "oracle_text", None)
+        enriched.append(entry)
     return enriched
 
 
