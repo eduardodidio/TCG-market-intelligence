@@ -568,12 +568,44 @@ def initialize_duel(
     rng.shuffle(deck_1)
     game.players[1].library = deck_1
 
-    # Draw 7 for each player
+    # Draw 7 for each player, then evaluate for London mulligan
     for player_idx in range(2):
         player = game.players[player_idx]
         for _ in range(min(7, len(player.library))):
             card = player.library.pop(0)
             player.hand.append(card)
+
+        # London mulligan: if hand has 0-1 lands or 6-7 lands, mulligan once
+        mulligans = 0
+        land_count = sum(1 for c in player.hand if c.is_land)
+        if land_count <= 1 or land_count >= 6:
+            # Put hand back and redraw
+            player.library.extend(player.hand)
+            player.hand.clear()
+            if rng:
+                rng.shuffle(player.library)
+            for _ in range(min(7, len(player.library))):
+                card = player.library.pop(0)
+                player.hand.append(card)
+            mulligans = 1
+
+            # Bottom 1 card (London mulligan penalty)
+            if player.hand and mulligans > 0:
+                # Put the worst card on the bottom (highest CMC non-land)
+                non_lands = [c for c in player.hand if not c.is_land]
+                if non_lands:
+                    worst = max(non_lands, key=lambda c: c.cmc)
+                else:
+                    worst = player.hand[-1]
+                player.hand.remove(worst)
+                player.library.append(worst)
+
+            _log(
+                game,
+                "mulligan",
+                player=player_idx,
+                details=f"Player {player_idx} mulligans to 6 (had {land_count} lands)",
+            )
 
     _log(game, "duel_start", details="2-player duel initialized, 7 cards drawn each")
 
