@@ -169,11 +169,33 @@ def _effective_toughness(card: CardInstance) -> int:
 def _available_mana(player: PlayerState) -> int:
     """Count available mana from untapped lands + rocks."""
     lands = sum(1 for c in player.battlefield if c.is_land and not c.tapped)
-    # Simplified: each non-land, non-creature artifact gives ~2 mana
+    # Simplified: each non-land, non-creature artifact gives ~1 mana
     rocks = sum(
         1 for c in player.battlefield if _is_ramp_card(c) and not c.tapped and not c.is_land
     )
-    return lands + rocks * 2
+    return lands + rocks
+
+
+def _tap_lands_for_mana(player: PlayerState, amount: int) -> None:
+    """Tap untapped lands/rocks to pay for a spell.
+
+    Taps mana rocks first (preserve lands for flexibility), then lands.
+    """
+    remaining = amount
+    # Tap rocks first
+    for card in player.battlefield:
+        if remaining <= 0:
+            break
+        if _is_ramp_card(card) and not card.tapped and not card.is_land:
+            card.tapped = True
+            remaining -= 1
+    # Then tap lands
+    for card in player.battlefield:
+        if remaining <= 0:
+            break
+        if card.is_land and not card.tapped:
+            card.tapped = True
+            remaining -= 1
 
 
 def _land_produces_colors(card: CardInstance) -> set[str]:
@@ -1928,19 +1950,36 @@ class AIPlayer:
         # Recalculate mana after land
         mana = _available_mana(player)
 
-        # Execute spell casts
+        # Execute spell casts — tap lands to simulate mana spending
         for decision in plan.decisions:
             if decision.action == "cast" and decision.card_id:
+                cmc = decision.priority  # priority often carries CMC context
+                # Find the card to get real CMC
+                card_in_hand = next(
+                    (c for c in player.hand if c.instance_id == decision.card_id),
+                    None,
+                )
+                if card_in_hand:
+                    cmc = card_in_hand.cmc
+                else:
+                    card_in_cmd = next(
+                        (c for c in player.command_zone if c.instance_id == decision.card_id),
+                        None,
+                    )
+                    if card_in_cmd:
+                        cmc = card_in_cmd.cmc
+
+                # Check mana availability before casting
+                if cmc > mana:
+                    continue  # Not enough mana — skip this spell
+
                 from_zone = decision.target_zone or "hand"
                 result = cast_spell(state, decision.card_id, player_idx, from_zone)
                 if result:
                     all_decisions.append(decision)
-                    mana -= _card_cmc(
-                        next(
-                            (c for c in player.battlefield if c.instance_id == decision.card_id),
-                            CardInstance(cmc=0),
-                        )
-                    )
+                    # Tap lands to pay for the spell
+                    _tap_lands_for_mana(player, cmc)
+                    mana -= cmc
 
         # Also try commander from command zone
         cmd_castable = [c for c in player.command_zone if c.cmc <= mana]
@@ -1961,6 +2000,7 @@ class AIPlayer:
                             priority=90,
                         )
                     )
+                    _tap_lands_for_mana(player, cmd.cmc)
                     mana -= cmd.cmc
 
         # Declare attacks (decisions only — duel engine executes combat)
