@@ -303,8 +303,8 @@ export function ReplayPage() {
             {/* Player board (player 0) */}
             <div className="flex items-center gap-2 px-1 mt-2">
               <span className="text-sm font-bold text-green-400">{deckA}</span>
-              <span className="text-xs text-green-300 ml-auto">
-                {t("duel.life")}: {player0.life}
+              <span className="bg-green-900/60 px-2 py-0.5 rounded text-sm font-bold text-green-300 ml-auto">
+                {player0.life}
               </span>
               <span className="text-xs text-blue-300">
                 {t("duel.library")}: {player0.library_count}
@@ -354,21 +354,16 @@ export function ReplayPage() {
                       </div>
                     </div>
                   )}
+                  {/* Lands: count-only indicator (no board) */}
                   {playerFields.lands.length > 0 && (
-                    <div>
-                      <span className="text-[9px] text-gray-500 uppercase">
-                        {t("duel.lands")}
+                    <div className="flex items-center gap-2 mt-1 px-1">
+                      <span className="text-[10px] text-gray-500 uppercase font-semibold">
+                        {t("duel.lands")}:
                       </span>
-                      <div className="flex flex-wrap gap-0.5 mt-0.5">
-                        {playerFields.lands.map((card) => (
-                          <CardToken
-                            key={card.instance_id}
-                            card={card}
-                            size="sm"
-                            draggable={false}
-                          />
-                        ))}
-                      </div>
+                      <span className="text-xs text-gray-400">{playerFields.lands.length}</span>
+                      <span className="text-[9px] text-gray-600">
+                        ({playerFields.lands.filter(c => c.tapped).length} tapped)
+                      </span>
                     </div>
                   )}
                 </div>

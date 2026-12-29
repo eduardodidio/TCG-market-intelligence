@@ -350,7 +350,7 @@ export default function ArenaPage() {
                 {evt.type === "hand" && (
                   <div className="text-gray-500 pl-2 border-l-2 border-gray-800">
                     <span className="text-cyan-400">{evt.player}</span>
-                    {" opening hand ({evt.count}): "}
+                    {` opening hand (${evt.count}): `}
                     <span className="text-gray-400">{evt.cards?.join(", ")}</span>
                   </div>
                 )}
@@ -362,7 +362,7 @@ export default function ArenaPage() {
                     </span>
                     <span className="text-cyan-400 font-semibold">{evt.player}</span>
                     <span className="text-gray-600 text-[10px]">
-                      Hand:{evt.hand_size} Board:{evt.board_size} Lib:{evt.library_size}
+                      Hand: {evt.hand_size} Board: {evt.board_size} Lib: {evt.library_size}
                     </span>
                   </div>
                 )}

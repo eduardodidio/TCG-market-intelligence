@@ -35,9 +35,9 @@ export default function OpponentBoard({ player, playerName }: OpponentBoardProps
           <span className="text-sm font-bold text-red-400">{playerName}</span>
           <span className="text-xs text-gray-400">({t("duel.opponent")})</span>
         </div>
-        <div className="flex items-center gap-3 text-xs">
-          <span className="text-red-300" data-testid="opponent-life">
-            {t("duel.life")}: {player.life}
+        <div className="flex items-center gap-2 text-xs">
+          <span className="bg-red-900/60 px-2 py-0.5 rounded text-sm font-bold text-red-300" data-testid="opponent-life">
+            {player.life}
           </span>
           <span className="text-blue-300" data-testid="opponent-library">
             {t("duel.library")}: {player.library_count}
@@ -127,21 +127,16 @@ export default function OpponentBoard({ player, playerName }: OpponentBoardProps
                   </div>
                 </div>
               )}
+              {/* Lands: count-only indicator (no board) */}
               {lands.length > 0 && (
-                <div>
-                  <span className="text-[9px] text-gray-500 uppercase">
-                    {t("duel.lands")}
+                <div className="flex items-center gap-2 mt-1 px-1">
+                  <span className="text-[10px] text-gray-500 uppercase font-semibold">
+                    {t("duel.lands")}:
                   </span>
-                  <div className="flex flex-wrap gap-0.5 mt-0.5">
-                    {lands.map((card) => (
-                      <CardToken
-                        key={card.instance_id}
-                        card={card}
-                        size="sm"
-                        draggable={false}
-                      />
-                    ))}
-                  </div>
+                  <span className="text-xs text-gray-400">{lands.length}</span>
+                  <span className="text-[9px] text-gray-600">
+                    ({lands.filter(c => c.tapped).length} tapped)
+                  </span>
                 </div>
               )}
             </div>

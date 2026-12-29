@@ -415,8 +415,8 @@ export default function DuelPage() {
             {state.mana_enabled && player.mana_pool && (
               <ManaPoolDisplay pool={player.mana_pool} />
             )}
-            <span className="text-xs text-green-300 ml-auto" data-testid="player-life">
-              {t("duel.life")}: {player.life}
+            <span className="bg-green-900/60 px-2 py-0.5 rounded text-sm font-bold text-green-300 ml-auto" data-testid="player-life">
+              {player.life}
             </span>
             <span className="text-xs text-blue-300" data-testid="player-library">
               {t("duel.library")}: {player.library_count}
@@ -507,28 +507,16 @@ export default function DuelPage() {
                   </div>
                 </div>
               )}
+              {/* Lands: count-only indicator (no board) */}
               {lands.length > 0 && (
-                <div>
-                  <span className="text-[9px] text-gray-500 uppercase">
-                    {t("duel.lands")}
+                <div className="flex items-center gap-2 mt-1 px-1">
+                  <span className="text-[10px] text-gray-500 uppercase font-semibold">
+                    {t("duel.lands")}:
                   </span>
-                  <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-0.5 mt-0.5">
-                    <AnimatePresence>
-                      {lands.map((card) => (
-                        <AnimatedCard
-                          key={card.instance_id}
-                          layoutId={`card-${card.instance_id}`}
-                          tapped={card.tapped}
-                        >
-                          <CardToken
-                            card={card}
-                            size="sm"
-                            onClick={(c) => handleCardClick(c, "battlefield")}
-                          />
-                        </AnimatedCard>
-                      ))}
-                    </AnimatePresence>
-                  </div>
+                  <span className="text-xs text-gray-400">{lands.length}</span>
+                  <span className="text-[9px] text-gray-600">
+                    ({lands.filter(c => c.tapped).length} tapped)
+                  </span>
                 </div>
               )}
             </div>
